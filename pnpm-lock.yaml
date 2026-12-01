@@ -69,8 +69,8 @@ importers:
         specifier: 2026.1109.41303
         version: 2026.1109.41303
       '@qits/projects-golden-masters':
-        specifier: 2026.1128.215603
-        version: 2026.1128.215603
+        specifier: 2026.1130.200048
+        version: 2026.1130.200048
       '@storybook/addon-a11y':
         specifier: ^10.5.5
         version: 10.5.5(storybook@10.5.5(@types/react@19.2.18)(prettier@3.9.6)(react@19.2.8))
@@ -2122,8 +2122,8 @@ packages:
   '@qits/githost-golden-masters@2026.1109.41303':
     resolution: {integrity: sha512-aCQ2dJ3muPScVdPga3K2ys93hp1hfQhaP6emFyk2J3d2VBW9KNdniA7ldBdpWYwOqQ7udiXz6V7qq1YBafmGLA==}
 
-  '@qits/projects-golden-masters@2026.1128.215603':
-    resolution: {integrity: sha512-ngD+mRrEs7Pit2ZG0H5z7Ai3tTYS67Ho+SZ13iutl+jpEze7rjkGlpk5AeToUyvO1xTjDYCAGL0Ct0udx+qhUg==}
+  '@qits/projects-golden-masters@2026.1130.200048':
+    resolution: {integrity: sha512-HOims99LfFdZ0/wyiBo+bSNc7eMo9vkUMnUJCxQ7S7vn2/90OSfCoCMO2x/Rblc7t3gMLLYq4GuRmeed1ryPIA==}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     resolution: {integrity: sha512-vRq9f4NzvbdZavhQbjkJBx7rRebDKYR9zHfO/Wg486+I7bSecdUapzCm5cyXoK+LHokTxgSq7A5baAXUZkIz0w==}
@@ -7635,7 +7635,7 @@ snapshots:
 
   '@qits/githost-golden-masters@2026.1109.41303': {}
 
-  '@qits/projects-golden-masters@2026.1128.215603': {}
+  '@qits/projects-golden-masters@2026.1130.200048': {}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     optional: true
