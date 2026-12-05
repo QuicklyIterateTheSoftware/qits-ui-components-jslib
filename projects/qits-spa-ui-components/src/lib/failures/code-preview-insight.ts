@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { QitsAppLinks } from '../app-links';
+import { QITS_GITHOST_HOST, QitsAppLinks } from '../app-links';
 import { QITS_PROJECTS } from '../projects';
 import type { QitsReportContext } from '../reports';
 import {
@@ -274,7 +274,7 @@ export class QitsCodePreview {
       query.push(`lines=${lineStart === lineEnd ? lineStart : `${lineStart}-${lineEnd}`}`);
     }
     const path = `branches/${encodeURIComponent(sha)}${query.length ? `?${query.join('&')}` : ''}`;
-    return this.links.href('qits-githost', path, {
+    return this.links.href(this.links.appAt(QITS_GITHOST_HOST), path, {
       project,
       group,
       repository: target.repository.name,

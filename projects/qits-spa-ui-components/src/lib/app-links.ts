@@ -51,6 +51,22 @@ function hostOf(origin: string | undefined): string | undefined {
   }
 }
 
+/** The first label of an origin's hostname — `githost` for `https://githost.qits.example`. */
+function hostLabelOf(origin: string | undefined): string | undefined {
+  if (!origin) return undefined;
+  try {
+    return new URL(origin).hostname.split('.', 1)[0] || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The git host's host label. Find the git host by its host, never by its application name: the
+ * name changed when the Go githost replaced the Java one (epic qits-3133), the host did not.
+ */
+export const QITS_GITHOST_HOST = 'githost';
+
 /** `a` + `b` with exactly one slash between them, whatever each side brought. */
 function join(prefix: string, path: string): string {
   return `${prefix.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
@@ -86,6 +102,26 @@ export class QitsAppLinks {
   /** The first entry for an application — one application may appear in several slots. */
   private entry(app: string): QitsNavEntry | undefined {
     return this.source?.tree()?.entries.find((entry) => entry.app === app);
+  }
+
+  /**
+   * The name of the application served at host label `host` — `qits-githost-goservice` for
+   * `githost`. Use it where the host is stable and the application name is not.
+   *
+   * A navigation entry with that `host` wins, then an `applications.<app>.origin` whose hostname
+   * starts with `host`. With no match, or before the navigation has answered, the answer is `host`
+   * itself: {@link apiOrigin} then waits while there is no navigation yet, and answers `''`
+   * (same-origin) once it has answered without that host.
+   */
+  appAt(host: string): string {
+    const tree = this.source?.tree();
+    if (!tree) return host;
+    const entry = tree.entries.find((candidate) => candidate.host === host);
+    if (entry) return entry.app;
+    const declared = Object.entries(tree.origins ?? {}).find(
+      ([, origin]) => hostLabelOf(origin) === host,
+    );
+    return declared?.[0] ?? host;
   }
 
   /**

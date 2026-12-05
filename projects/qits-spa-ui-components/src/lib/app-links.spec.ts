@@ -335,6 +335,48 @@ describe('QitsAppLinks api origins', () => {
     expect(appLinks.apiUrl('qits-ci', '/ci/api/runs/active')).toBe('/ci/api/runs/active');
   });
 
+  it('finds the application at a host by its origin, whatever its name (qits-3133)', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideQitsNavigationTree({
+          slots: {},
+          applications: {
+            'qits-githost-goservice': { origin: 'https://githost.qits.example' },
+            ...ANSWER.applications,
+          },
+        }),
+      ],
+    });
+    const appLinks = TestBed.inject(QitsAppLinks);
+    expect(appLinks.appAt('githost')).toBe('qits-githost-goservice');
+    expect(appLinks.apiUrl(appLinks.appAt('githost'), '/githost/api/x')).toBe(
+      'https://githost.qits.example/githost/api/x',
+    );
+    expect(appLinks.appAt('nowhere')).toBe('nowhere');
+  });
+
+  it('finds the application at a host by its navigation entry first', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideQitsNavigationTree({
+          slots: {
+            platform: [
+              { app: 'qits-git', label: 'Git', host: 'githost', origin: 'http://localhost:1' },
+            ],
+          },
+          applications: { 'qits-other': { origin: 'https://githost.qits.example' } },
+        }),
+      ],
+    });
+    expect(TestBed.inject(QitsAppLinks).appAt('githost')).toBe('qits-git');
+  });
+
+  it('answers the host itself for appAt until the navigation answers', () => {
+    const { appLinks } = pending();
+    expect(appLinks.appAt('githost')).toBe('githost');
+    expect(appLinks.apiOrigin(appLinks.appAt('githost'))).toBeUndefined();
+  });
+
   it('answers the empty string where no navigation is provided at all', () => {
     const appLinks = TestBed.inject(QitsAppLinks);
     expect(appLinks.apiOrigin('qits-projects')).toBe('');

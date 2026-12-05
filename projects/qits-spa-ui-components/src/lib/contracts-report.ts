@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
-import { QitsAppLinks } from './app-links';
+import { QITS_GITHOST_HOST, QitsAppLinks } from './app-links';
 import { QitsBadge, type QitsBadgeTone } from './badge';
 import { contractChanges, qitsInteractionKey, qitsPactPair, qitsPairKey } from './contracts-diff';
 import {
@@ -518,11 +518,15 @@ export class QitsContractsReport {
     const scope = this.scope?.scope();
     if (!sha || !scope?.project || !scope.group || !scope.repository) return undefined;
     const path = encodeURIComponent(source).replace(/%2F/g, '/');
-    return this.links.href('qits-githost', `branches/${encodeURIComponent(sha)}?path=${path}`, {
-      project: scope.project,
-      group: scope.group,
-      repository: scope.repository,
-    });
+    return this.links.href(
+      this.links.appAt(QITS_GITHOST_HOST),
+      `branches/${encodeURIComponent(sha)}?path=${path}`,
+      {
+        project: scope.project,
+        group: scope.group,
+        repository: scope.repository,
+      },
+    );
   }
 }
 

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, Injector, PendingTasks } from '@angular/core';
 
-import { afterApiOrigin, QitsAppLinks } from './app-links';
+import { afterApiOrigin, QITS_GITHOST_HOST, QitsAppLinks } from './app-links';
 import { QITS_GITHOST_REPOSITORIES_PATH } from './failures/source-files';
 
 /** How many answers {@link QitsRepositoryRawClient} keeps; the least recently used goes first. */
@@ -12,7 +12,7 @@ export const QITS_REPOSITORY_RAW_CACHE_SIZE = 40;
  * `GET /githost/api/repositories/{repositoryId}/raw?rev=&path=` (qits-762), the door that answers
  * bytes to a browser where `/file` answers JSON and `/git/…/blob` refuses a session.
  *
- * The read goes to **qits-githost's own origin** — `QitsAppLinks.apiOrigin('qits-githost')` — and
+ * The read goes to **qits-githost's own origin** — `QitsAppLinks.apiOrigin`, found by its host `githost` (`QitsAppLinks.appAt`), — and
  * waits for the navigation to state it, the way `provideQitsBuilds` waits for qits-ci's; nothing
  * here composes a hostname. It goes through the app's `HttpClient`, whose `qitsBearerInterceptor`
  * (`@qits/angular`) signs it with the bearer.
@@ -56,10 +56,10 @@ export class QitsRepositoryRawClient {
   private fetch(repositoryId: string, rev: string, path: string): Promise<Blob> {
     const done = this.pending.add();
     return new Promise<Blob>((resolve, reject) => {
-      afterApiOrigin(this.links, 'qits-githost', this.injector, () => {
+      afterApiOrigin(this.links, this.links.appAt(QITS_GITHOST_HOST), this.injector, () => {
         const url = `${QITS_GITHOST_REPOSITORIES_PATH}/${encodeURIComponent(repositoryId)}/raw`;
         this.http
-          .get(this.links.apiUrl('qits-githost', url) ?? url, {
+          .get(this.links.apiUrl(this.links.appAt(QITS_GITHOST_HOST), url) ?? url, {
             params: new HttpParams().set('rev', rev).set('path', path),
             responseType: 'blob',
           })

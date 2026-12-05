@@ -210,6 +210,18 @@ function originAt(app: string, url: string): EnvironmentProviders {
 }
 
 /**
+ * The git host at `url`. The library finds it by its host, `githost`, so the navigation names that
+ * host in an entry: the mock server's own hostname is not `githost`.
+ */
+function githostAt(url: string): EnvironmentProviders {
+  const app = 'qits-githost-goservice';
+  return provideQitsNavigationTree({
+    slots: { platform: [{ app, label: 'Git host', host: 'githost', origin: url }] },
+    applications: { [app]: { origin: url } },
+  });
+}
+
+/**
  * Runs `body` in a fresh TestBed of the consumer's providers plus `overrides`, and tears it down
  * after: every source stops polling and every cache starts empty, so each interaction is one read.
  */
@@ -506,7 +518,7 @@ export const UI_COMPONENTS_SOURCE_FILE: UiComponentsBlock = {
         consumes: kind === 'file' ? SOURCE_FILE_CONSUMES : ['error'],
         via: context.via,
       }).executeTest((server) =>
-        inBed(context, [originAt('qits-githost', server.url)], async () => {
+        inBed(context, [githostAt(server.url)], async () => {
           const file = await TestBed.inject(QitsSourceFiles).read(
             op.params['repositoryId'],
             rev,
@@ -544,7 +556,7 @@ export const UI_COMPONENTS_RAW_FILE: UiComponentsBlock = {
       response: { contentType: RAW_FILE_TYPE, body: bytes },
       via: context.via,
     }).executeTest((server) =>
-      inBed(context, [originAt('qits-githost', server.url)], async () => {
+      inBed(context, [githostAt(server.url)], async () => {
         const blob = await TestBed.inject(QitsRepositoryRawClient).raw(
           op.params['repositoryId'],
           rev,
@@ -593,7 +605,7 @@ export const UI_COMPONENTS_WORK_BRIEFS: UiComponentsBlock = {
         const ticket = briefs.request(projectId, ticketQualifiedId);
         const epic = briefs.request(projectId, epicQualifiedId);
         const unknown = briefs.request(projectId, unknownQualifiedId);
-        const settledState = (s: () => unknown) => (s() === 'pending' ? undefined : s() ?? null);
+        const settledState = (s: () => unknown) => (s() === 'pending' ? undefined : (s() ?? null));
         await settled(() => settledState(unknown), 'the unknown id');
         const ticketBrief = typeof ticket() === 'object' ? (ticket() as QitsWorkBrief) : undefined;
         check(ticketBrief, 'the ticket has no brief');

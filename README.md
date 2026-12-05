@@ -180,7 +180,7 @@ The screenshots view (qits-762) is where a reviewer accepts a visual change: the
 screenshot baselines the fold adds, changes and removes against the baseline tag, grouped by spec,
 with a banner when the renderer fingerprint moved. Rows are collapsed and **no image is read until
 one is opened** — a real change lists a hundred. An open row reads its bytes through
-`QitsRepositoryRawClient`, qits-githost's raw door on its own origin (`apiOrigin('qits-githost')`,
+`QitsRepositoryRawClient`, qits-githost's raw door on its own origin (found by its host, `appAt('githost')`,
 the bearer, the last 40 answers kept), at the baseline's commit and at the fold. A changed
 screenshot is shown side by side, as a Diff (the after image dimmed, differing pixels in a solid
 accent) or as an Onion with an opacity slider; `diffScreenshots(before, after)` is the pure pixel

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, Injector, PendingTasks } from '@angular/core';
 
-import { afterApiOrigin, QitsAppLinks } from '../app-links';
+import { afterApiOrigin, QITS_GITHOST_HOST, QitsAppLinks } from '../app-links';
 
 /** The git host's answer to one file read (`FileResponse`). */
 export interface QitsSourceFileResponse {
@@ -42,7 +42,7 @@ const NOT_FOUND = new Set(['no-such-repository', 'no-such-rev', 'no-such-path'])
  * second failure in the same file, costs nothing. A read that failed is not kept, so the next open
  * tries again.
  *
- * The read goes to **qits-githost's own origin** — `QitsAppLinks.apiOrigin('qits-githost')` — and
+ * The read goes to **qits-githost's own origin** — `QitsAppLinks.apiOrigin`, found by its host `githost` (`QitsAppLinks.appAt`), — and
  * waits for the navigation to state it, the way `provideQitsBuilds` waits for qits-ci's; nothing
  * here composes a hostname. It goes through the app's `HttpClient`, whose `qitsBearerInterceptor`
  * (`@qits/angular`) signs it with the bearer.
@@ -74,12 +74,15 @@ export class QitsSourceFiles {
   private fetch(repositoryId: string, sha: string, path: string): Promise<QitsSourceFile> {
     const done = this.pending.add();
     return new Promise<QitsSourceFile>((resolve) => {
-      afterApiOrigin(this.links, 'qits-githost', this.injector, () => {
+      afterApiOrigin(this.links, this.links.appAt(QITS_GITHOST_HOST), this.injector, () => {
         const url = `${QITS_GITHOST_REPOSITORIES_PATH}/${encodeURIComponent(repositoryId)}/file`;
         this.http
-          .get<QitsSourceFileResponse>(this.links.apiUrl('qits-githost', url) ?? url, {
-            params: { rev: sha, path },
-          })
+          .get<QitsSourceFileResponse>(
+            this.links.apiUrl(this.links.appAt(QITS_GITHOST_HOST), url) ?? url,
+            {
+              params: { rev: sha, path },
+            },
+          )
           .subscribe({
             next: (body) => resolve(toSourceFile(body)),
             error: (error: unknown) => resolve(fromError(error)),
