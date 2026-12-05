@@ -57,8 +57,8 @@ importers:
         specifier: 17.1.4
         version: 17.1.4
       '@qits/angular':
-        specifier: 2026.1128.210835
-        version: 2026.1128.210835(34f714eec35d44626ad04a0c6549402a)
+        specifier: 2026.1205.1545
+        version: 2026.1205.1545(34f714eec35d44626ad04a0c6549402a)
       '@qits/ci-golden-masters':
         specifier: 2026.1119.60052
         version: 2026.1119.60052
@@ -69,8 +69,8 @@ importers:
         specifier: 2026.1109.41303
         version: 2026.1109.41303
       '@qits/projects-golden-masters':
-        specifier: 2026.1204.152550
-        version: 2026.1204.152550
+        specifier: 2026.1204.221920
+        version: 2026.1204.221920
       '@storybook/addon-a11y':
         specifier: ^10.5.5
         version: 10.5.5(storybook@10.5.5(@types/react@19.2.18)(prettier@3.9.6)(react@19.2.8))
@@ -2086,8 +2086,8 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
-  '@qits/angular@2026.1128.210835':
-    resolution: {integrity: sha512-BlYgJylt39Tu4mRJxJlF7S+23+mitWpOX6TcWYbTF0tf183D3641Lb5Kh188GE8QTEINgOHj5urM5C/weQWK3g==}
+  '@qits/angular@2026.1205.1545':
+    resolution: {integrity: sha512-wikR67N5a1I3huUUojiArJuSDaEh5bIxlMYG5L5V1YHL/EIqPSMlR7guG5RJfrfJtlA3DLcHQ2IbJnFt4EfHbw==}
     hasBin: true
     peerDependencies:
       '@angular/common': ^21.2.0 || ^22.1.0
@@ -2122,8 +2122,8 @@ packages:
   '@qits/githost-golden-masters@2026.1109.41303':
     resolution: {integrity: sha512-aCQ2dJ3muPScVdPga3K2ys93hp1hfQhaP6emFyk2J3d2VBW9KNdniA7ldBdpWYwOqQ7udiXz6V7qq1YBafmGLA==}
 
-  '@qits/projects-golden-masters@2026.1204.152550':
-    resolution: {integrity: sha512-WkFTefOehN4KZ0q2+BncQiQt0nbvIhceFQVrjg89wMhXJOiUAw/rupdseTmfWQjjpvNFmPah5GXSpDt8DRk3LQ==}
+  '@qits/projects-golden-masters@2026.1204.221920':
+    resolution: {integrity: sha512-E3N2eyU6hzoQo48OVqwumipiLGVrVQfF8S8NYsxz1Cu4ugapnorLOJxov1FsduZaJI5mdqgPRod7VBjLB8n7Ng==}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     resolution: {integrity: sha512-vRq9f4NzvbdZavhQbjkJBx7rRebDKYR9zHfO/Wg486+I7bSecdUapzCm5cyXoK+LHokTxgSq7A5baAXUZkIz0w==}
@@ -7600,7 +7600,7 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@qits/angular@2026.1128.210835(34f714eec35d44626ad04a0c6549402a)':
+  '@qits/angular@2026.1205.1545(34f714eec35d44626ad04a0c6549402a)':
     dependencies:
       '@angular/common': 21.2.19(@angular/core@21.2.19(@angular/compiler@21.2.19)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2)
       '@angular/compiler': 21.2.19
@@ -7635,7 +7635,7 @@ snapshots:
 
   '@qits/githost-golden-masters@2026.1109.41303': {}
 
-  '@qits/projects-golden-masters@2026.1204.152550': {}
+  '@qits/projects-golden-masters@2026.1204.221920': {}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     optional: true
