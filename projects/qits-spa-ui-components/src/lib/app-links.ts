@@ -108,7 +108,7 @@ export class QitsAppLinks {
    * The name of the application served at host label `host` — `qits-githost-goservice` for
    * `githost`. Use it where the host is stable and the application name is not.
    *
-   * A navigation entry with that `host` wins, then an `applications.<app>.origin` whose hostname
+   * A navigation entry with that `host`, or an origin on it, wins, then an `applications.<app>.origin` whose hostname
    * starts with `host`. With no match, or before the navigation has answered, the answer is `host`
    * itself: {@link apiOrigin} then waits while there is no navigation yet, and answers `''`
    * (same-origin) once it has answered without that host.
@@ -116,7 +116,9 @@ export class QitsAppLinks {
   appAt(host: string): string {
     const tree = this.source?.tree();
     if (!tree) return host;
-    const entry = tree.entries.find((candidate) => candidate.host === host);
+    const entry = tree.entries.find(
+      (candidate) => candidate.host === host || hostLabelOf(candidate.origin) === host,
+    );
     if (entry) return entry.app;
     const declared = Object.entries(tree.origins ?? {}).find(
       ([, origin]) => hostLabelOf(origin) === host,
