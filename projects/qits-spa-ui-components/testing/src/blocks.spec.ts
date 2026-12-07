@@ -84,7 +84,7 @@ describe('@qits/ui-components/testing blocks', () => {
       'show-run-reports: listRunReports',
     ]);
     // The file and its three misses: one description, four provider states.
-    expect(descriptions('qits-githost-service')).toEqual([
+    expect(descriptions('qits-githost-goservice')).toEqual([
       'preview-failure-source: getRepositoryFile',
       'preview-failure-source: getRepositoryFile',
       'preview-failure-source: getRepositoryFile',
@@ -110,7 +110,7 @@ describe('@qits/ui-components/testing blocks', () => {
   });
 
   it('keeps githost query templates filled with the state params, without generators', () => {
-    for (const interaction of written('qits-githost-service').interactions) {
+    for (const interaction of written('qits-githost-goservice').interactions) {
       expect(interaction.request.generators?.query).toBeUndefined();
       for (const values of Object.values(interaction.request.query ?? {})) {
         for (const value of values) expect(value).not.toMatch(/[{}]/);

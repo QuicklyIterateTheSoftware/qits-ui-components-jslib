@@ -11,7 +11,7 @@ export const UI_COMPONENTS_PROVIDERS = {
   'qits-edge-service': { app: 'qits-edge', package: '@qits/edge-golden-masters' },
   'qits-projects-service': { app: 'qits-projects', package: '@qits/projects-golden-masters' },
   'qits-ci-service': { app: 'qits-ci', package: '@qits/ci-golden-masters' },
-  'qits-githost-service': { app: 'qits-githost', package: '@qits/githost-golden-masters' },
+  'qits-githost-goservice': { app: 'qits-githost', package: '@qits/githost-golden-masters' },
 } as const;
 
 /** A provider of a call this library makes, by repository name. */

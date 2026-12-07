@@ -503,15 +503,15 @@ export const UI_COMPONENTS_RUN_REPORTS: UiComponentsBlock = {
  */
 export const UI_COMPONENTS_SOURCE_FILE: UiComponentsBlock = {
   feature: 'SOURCE_FILE',
-  provider: 'qits-githost-service',
+  provider: 'qits-githost-goservice',
   operations: ['getRepositoryFile'],
   pact: async (pact, context) => {
-    const masters = providerMasters('qits-githost-service', context.from);
+    const masters = providerMasters('qits-githost-goservice', context.from);
     for (const [state, kind] of Object.entries(SOURCE_FILE_STATES)) {
       const op = masters.operation(state, 'getRepositoryFile');
       const { rev, path } = op.query as { rev: string; path: string };
       await addGoldenInteraction(pact, masters, {
-        provider: 'qits-githost-service',
+        provider: 'qits-githost-goservice',
         state,
         operationId: 'getRepositoryFile',
         trigger: trigger(context, UI_COMPONENTS_TRIGGERS.SOURCE_FILE),
@@ -539,16 +539,16 @@ export const UI_COMPONENTS_SOURCE_FILE: UiComponentsBlock = {
  */
 export const UI_COMPONENTS_RAW_FILE: UiComponentsBlock = {
   feature: 'RAW_FILE',
-  provider: 'qits-githost-service',
+  provider: 'qits-githost-goservice',
   operations: ['getRaw'],
   pact: (pact, context) => {
-    const masters = providerMasters('qits-githost-service', context.from);
+    const masters = providerMasters('qits-githost-goservice', context.from);
     const op = masters.operation(RAW_FILE_STATE, 'getRaw');
     const { rev, path } = op.query as { rev: string; path: string };
     const bytes = Uint8Array.from(Buffer.from(op.params['body'] ?? '', 'base64'));
     check(bytes.length > 0, `'${RAW_FILE_STATE}' records no image bytes in its 'body' param`);
     return addGoldenInteraction(pact, masters, {
-      provider: 'qits-githost-service',
+      provider: 'qits-githost-goservice',
       state: RAW_FILE_STATE,
       operationId: 'getRaw',
       trigger: trigger(context, UI_COMPONENTS_TRIGGERS.RAW_FILE),

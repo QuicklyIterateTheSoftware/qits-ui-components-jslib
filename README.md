@@ -921,8 +921,8 @@ do not hold — a provider moved into a route, out of `appConfig`'s sight, canno
 | `REPOSITORIES` | `QITS_PROJECTS`/`QITS_REPOSITORIES`, `QitsProjectRepositoryLookup`                                        | qits-projects-service `listProjectRepositories`                            | `show-project-repositories`           |
 | `ACTIVE_RUNS`  | `QITS_BUILDS` (`provideQitsBuilds`)                                                                       | qits-ci-service `listActiveRuns`                                           | `show-active-builds`                  |
 | `RUN_REPORTS`  | `<qits-run-reports`, `QitsRunReports`, `QitsReportsClient` in sources                                     | qits-ci-service `listRunReports`, `getRunReport`, `listRunBaselineReports` | `show-run-reports`, `open-run-report` |
-| `SOURCE_FILE`  | the code-preview failure insight (`provideQitsStandardReportKinds`)                                       | qits-githost-service `getRepositoryFile` (the file and its three 404s)     | `preview-failure-source`              |
-| `RAW_FILE`     | the screenshots report kind (`provideQitsStandardReportKinds`)                                            | qits-githost-service `getRaw` (`image/png` bytes)                          | `show-screenshot`                     |
+| `SOURCE_FILE`  | the code-preview failure insight (`provideQitsStandardReportKinds`)                                       | qits-githost-goservice `getRepositoryFile` (the file and its three 404s)   | `preview-failure-source`              |
+| `RAW_FILE`     | the screenshots report kind (`provideQitsStandardReportKinds`)                                            | qits-githost-goservice `getRaw` (`image/png` bytes)                        | `show-screenshot`                     |
 | `WORK_BRIEFS`  | `QitsWorkBriefs`, `QitsWorkRef`, `QitsCommitMessage`, `<qits-work-ref`, `<qits-commit-message` in sources | qits-projects-service `listProjectWorkBriefs`                              | `show-work-brief`                     |
 
 A consumer adds, as devDependencies, `@pact-foundation/pact` (17.1.4) and `@qits/angular` — which
