@@ -40,7 +40,7 @@
     "@qits/angular": "2026.1207.182220",
     "@qits/ci-golden-masters": "2026.1207.230502",
     "@qits/edge-golden-masters": "2026.1207.2839",
-    "@qits/githost-golden-masters": "2026.1207.223017",
+    "@qits/githost-golden-masters": "2026.1208.101250",
     "@qits/projects-golden-masters": "2026.1207.232039",
     "@storybook/addon-a11y": "^10.5.5",
     "@storybook/addon-docs": "^10.5.5",
