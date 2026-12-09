@@ -69,8 +69,8 @@ importers:
         specifier: 2026.1208.101250
         version: 2026.1208.101250
       '@qits/projects-golden-masters':
-        specifier: 2026.1207.232039
-        version: 2026.1207.232039
+        specifier: 2026.1208.165518
+        version: 2026.1208.165518
       '@storybook/addon-a11y':
         specifier: ^10.5.5
         version: 10.5.5(storybook@10.5.5(@types/react@19.2.18)(prettier@3.9.6)(react@19.2.8))
@@ -2122,8 +2122,8 @@ packages:
   '@qits/githost-golden-masters@2026.1208.101250':
     resolution: {integrity: sha512-2fO5HWCMR3KCIZW23foIGCKI4Mo8SgqUN6BTT96KVV/Gqn/+CARgzFNlNsL3azRrrWY12WO0sT8/bU4umbuL2Q==}
 
-  '@qits/projects-golden-masters@2026.1207.232039':
-    resolution: {integrity: sha512-+rUkzRT8zc3lVstfrZtgk3RUifcjHFWoHMKY9f4vsGrwfUENLzA1TRhwjp7vykLuw14DFXxZrArp5D+Z6OO5/g==}
+  '@qits/projects-golden-masters@2026.1208.165518':
+    resolution: {integrity: sha512-stsR95FvovFAhlcQROdPE9+iPyTD/wxjsBCQahG4eMmeGwAxbiYBqUEKtKjMPH9LAUXEmMFhJUCz1n4aGjQX2w==}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     resolution: {integrity: sha512-vRq9f4NzvbdZavhQbjkJBx7rRebDKYR9zHfO/Wg486+I7bSecdUapzCm5cyXoK+LHokTxgSq7A5baAXUZkIz0w==}
@@ -4013,6 +4013,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
@@ -7635,7 +7636,7 @@ snapshots:
 
   '@qits/githost-golden-masters@2026.1208.101250': {}
 
-  '@qits/projects-golden-masters@2026.1207.232039': {}
+  '@qits/projects-golden-masters@2026.1208.165518': {}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     optional: true
