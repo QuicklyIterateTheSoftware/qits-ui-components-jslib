@@ -57,17 +57,15 @@ export function qitsWorkDetailPath(project: string, qualifiedId: string): string
 
 /**
  * The default link: the item's page on the **landing app**, the apex host that serves
- * `/projects/<slug>/work/…`. Its origin is the navigation's `applications.qits-landing.origin`
- * (`QitsAppLinks.origin`); an edge that does not state one falls back to the environment origin —
- * which on the platform *is* the apex — and with no navigation at all the path is relative. The
- * factory runs inside a `computed`, so the link follows the navigation's answer when it lands.
+ * `/projects/<slug>/work/…` — `QITS_PLATFORM_ORIGINS.page('landing')`. Without the platform
+ * origins this link fails when it is first injected: provide them, or replace it with
+ * `QITS_WORK_LINK`.
  */
 function landingWorkLink(): QitsWorkLinkFactory {
-  const links = inject(QitsAppLinks);
-  return (project, qualifiedId) => {
-    const origin = links.origin('qits-landing') ?? links.environmentOrigin() ?? '';
-    return { href: `${origin.replace(/\/+$/, '')}${qitsWorkDetailPath(project, qualifiedId)}` };
-  };
+  const origin = inject(QitsAppLinks).pageOrigin('landing');
+  return (project, qualifiedId) => ({
+    href: `${origin}${qitsWorkDetailPath(project, qualifiedId)}`,
+  });
 }
 
 /**

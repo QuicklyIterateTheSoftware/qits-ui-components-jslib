@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
+import { provideQitsPlatformOrigins } from './platform-origins';
 import { provideQitsWorkBriefs, type QitsWorkBrief, type QitsWorkBriefSource } from './work-briefs';
 import { qitsLinkWorkIds, QitsWorkRefs } from './work-refs';
 
@@ -49,7 +50,11 @@ describe('qitsLinkWorkIds', () => {
   ): Injector {
     source = vi.fn<QitsWorkBriefSource>(answer);
     TestBed.configureTestingModule({
-      providers: [provideQitsWorkBriefs(source), { provide: PLATFORM_ID, useValue: platform }],
+      providers: [
+        provideQitsWorkBriefs(source),
+        provideQitsPlatformOrigins({ platformDomain: 'qits.example' }),
+        { provide: PLATFORM_ID, useValue: platform },
+      ],
     });
     return TestBed.inject(Injector);
   }
@@ -220,7 +225,10 @@ describe('QitsWorkRefs', () => {
   function configure(): void {
     source = vi.fn<QitsWorkBriefSource>(async (_p, ids) => ids.map((id) => brief(id)));
     TestBed.configureTestingModule({
-      providers: [provideQitsWorkBriefs(source)],
+      providers: [
+        provideQitsWorkBriefs(source),
+        provideQitsPlatformOrigins({ platformDomain: 'qits.example' }),
+      ],
     });
   }
 

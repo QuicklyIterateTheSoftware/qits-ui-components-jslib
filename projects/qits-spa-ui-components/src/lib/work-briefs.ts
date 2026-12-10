@@ -54,17 +54,17 @@ export type QitsWorkBriefSource = (
 /** The most ids one call asks for — the door's own limit; more are split into several calls. */
 export const QITS_WORK_BRIEFS_MAX_IDS = 200;
 
-/** The briefs door under a project, on qits-projects' own origin: `…/{project}/work/briefs`. */
+/** The briefs API under a project, on qits-projects' own origin: `…/{project}/work/briefs`. */
 export const QITS_WORK_BRIEFS_PATH = '/projects/api/projects';
 
 /**
  * The default source: `GET {QITS_WORK_BRIEFS_PATH}/{project}/work/briefs?id=qits-1,qits-2` on
- * qits-projects' own origin, once the navigation has said where that is
- * (`QitsAppLinks.whenApiUrl`), through the app's `HttpClient` — whose `qitsBearerInterceptor` signs
- * it — exactly the way `provideQitsProjects()` reaches qits-projects. The ids go as ONE `id`
- * parameter, comma-separated, each URL-encoded: the form the door's golden master records. An
- * application without
- * `provideHttpClient()` gets no briefs, and every reference stays plain text.
+ * qits-projects' own origin (`QITS_PLATFORM_ORIGINS.api('projects')`), through the app's
+ * `HttpClient` — whose `qitsBearerInterceptor` signs it — exactly the way `provideQitsProjects()`
+ * reaches qits-projects. The ids go as ONE `id` parameter, comma-separated, each URL-encoded: the
+ * form the API's golden master records. An application without `provideHttpClient()` gets no
+ * briefs, and every reference stays plain text. Without the platform origins this source fails when
+ * it is first injected: provide them, or replace the source with `provideQitsWorkBriefs(source)`.
  */
 function httpWorkBriefSource(): QitsWorkBriefSource {
   const http = inject(HttpClient, { optional: true });
@@ -72,7 +72,7 @@ function httpWorkBriefSource(): QitsWorkBriefSource {
   return async (project, ids) => {
     if (!http) return [];
     const path = `${QITS_WORK_BRIEFS_PATH}/${encodeURIComponent(project)}/work/briefs`;
-    const url = await links.whenApiUrl('qits-projects', path);
+    const url = links.apiUrl('projects', path);
     const query = `id=${ids.map((id) => encodeURIComponent(id)).join(',')}`;
     return new Promise<readonly QitsWorkBrief[]>((resolve, reject) => {
       http.get<QitsWorkBriefsResponse>(`${url}?${query}`).subscribe({

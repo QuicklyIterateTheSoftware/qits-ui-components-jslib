@@ -5,14 +5,14 @@ The shared Angular component library for qits frontends, published as **`@qits/u
 Standalone components with typed inputs, `OnPush` change detection and self-contained styles.
 Nothing here fetches or stores: a component that needed data would belong to the app that has it.
 
-**One exception, and only one: `QitsMainLayout` asks the platform what the platform contains.** The
-rule holds because it is about _ownership_ — a component must not go looking for data some
-application already has. The chrome is the case where no application has it. What the platform
-serves is known to the edge and to nothing else; what a project holds is known to qits-projects; and
-each SPA knows only itself. So the chrome makes three reads, and everything else in this package
+**One exception, and only one: `QitsMainLayout` asks the platform what a project holds.** The rule
+holds because it is about _ownership_ — a component must not go looking for data some application
+already has. The chrome is the case where no application has it: what a project holds is known to
+qits-projects, and each SPA knows only itself. Where each application answers is not read at all:
+the application states it with `provideQitsPlatformOrigins(...)`. Everything else in this package
 still takes what it renders as an input.
 
-A fourth read hangs off the same rule and is opt-in: the pending-builds bolt asks qits-ci what it is
+A further read hangs off the same rule and is opt-in: the pending-builds bolt asks qits-ci what it is
 building, and keeps that count current off the platform's event stream whether or not anybody has
 opened the panel over it.
 
@@ -131,7 +131,7 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 A release request's QA run submits structured **reports** to qits-ci — `test-results`,
 `coverage`, `contracts`, `entity-changes` and `screenshots` today, more kinds later — and `<qits-run-reports>` is the one area both pages draw them
 in. It is the second component here that reads for itself, on the bolt's terms: qits-ci's own origin
-(`QitsAppLinks.apiOrigin('qits-ci')`), after the navigation has said where that is, signed in with
+(`QitsAppLinks.apiOrigin('ci')`, from the platform origins), signed in with
 the bearer the app's `qitsBearerInterceptor` adds. `QitsReportsClient` is the whole of that door — the summaries, one report, the
 baseline, and the baseline's reports of a kind — and a story or a spec replaces it with a literal.
 
@@ -180,7 +180,7 @@ The screenshots view (qits-762) is where a reviewer accepts a visual change: the
 screenshot baselines the fold adds, changes and removes against the baseline tag, grouped by spec,
 with a banner when the renderer fingerprint moved. Rows are collapsed and **no image is read until
 one is opened** — a real change lists a hundred. An open row reads its bytes through
-`QitsRepositoryRawClient`, qits-githost's raw door on its own origin (found by its host, `appAt('githost')`,
+`QitsRepositoryRawClient`, qits-githost's raw API on its own origin (`apiOrigin('githost')`,
 the bearer, the last 40 answers kept), at the baseline's commit and at the fold. A changed
 screenshot is shown side by side, as a Diff (the after image dimmed, differing pixels in a solid
 accent) or as an Onion with an opacity slider; `diffScreenshots(before, after)` is the pure pixel
@@ -293,113 +293,38 @@ question the same way. Both read `group` first and `category` after it — `scop
 that rule in one place — so a link built from `{ project, category, repository }` before components
 existed still spells the address it always did.
 
-## The three reads
+## The platform origins and the reads
 
 ```ts
 bootstrapApplication(App, {
   providers: [
     provideHttpClient(),
     provideRouter(routes),
-    provideQitsNavigation(), //   GET /main-navigation        — what the platform serves
+    provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' }), // where each application answers
     provideQitsProjects(), //     GET /projects/api/projects  — and its repositories, per project
     provideQitsScope('repository'), // the address, as this application routes it
   ],
 });
 ```
 
-None of the three is relative to the SPA's base href, deliberately unlike the platform's
+None of the reads is relative to the SPA's base href, deliberately unlike the platform's
 `api/config.json` convention of a SPA reading from its own backend: a SPA asking its own backend
 would be asking a service that knows what it does and nothing about what is deployed beside it.
-`/main-navigation` is asked of the SPA's own host, which the edge answers on every vhost. The
-projects reads go to **qits-projects' own origin** — the edge routes an application's paths on its
-own host only — which the navigation states as `applications.qits-projects.origin`
-(`QitsAppLinks.apiOrigin`, below). They wait for the navigation to answer, and go through the app's
-`HttpClient`, whose `qitsBearerInterceptor` signs them with the bearer; where the navigation names no origin they fall back to the bare
-same-origin path, which is what an edge that predates the field still routes.
+Every application answers on **its own host only**, so the projects reads go to qits-projects' own
+origin, through the app's `HttpClient`, whose `qitsBearerInterceptor` signs them with the bearer.
 
-**`provideQitsNavigation()`** issues one `GET /main-navigation` for the life of the application. The
-edge answers with slots — one entry per application, filed under where it belongs in the chrome:
+**`provideQitsPlatformOrigins(...)`** says where each application answers. There is no default and
+nothing is guessed: a read or a link of this library without it fails with an error that names the
+provider — `provideQitsProjects()` and `provideQitsBuilds()` at startup, a root client
+(`QitsReportsClient`, `QitsSourceFiles`, …) and the default work brief source and work link when
+they are first injected. Two forms:
 
-```json
-{
-  "environment": "dev",
-  "origin": "https://dev.example.com",
-  "projectOrigin": "https://dev.example.com",
-  "slots": {
-    "system": [
-      {
-        "app": "qits-projects",
-        "label": "Overview",
-        "host": "projects",
-        "path": "/projects",
-        "origin": "https://projects.dev.example.com",
-        "position": 1
-      }
-    ],
-    "platform": [
-      {
-        "app": "qits-platform-events",
-        "label": "Events",
-        "host": "events",
-        "path": "/events",
-        "origin": "https://events.dev.example.com",
-        "position": 1
-      }
-    ],
-    "project.detail": [
-      {
-        "app": "qits-workspaces",
-        "label": "Workspaces",
-        "host": "workspaces",
-        "path": "/workspaces",
-        "origin": "https://workspaces.dev.example.com",
-        "position": 1
-      }
-    ],
-    "services.details": [
-      {
-        "app": "qits-ci",
-        "label": "CI",
-        "host": null,
-        "path": "/ci",
-        "origin": "https://dev.example.com",
-        "position": 2
-      }
-    ]
-  },
-  "applications": {
-    "qits-projects": {
-      "apiDocs": "/projects/q/swagger-ui",
-      "origin": "https://projects.dev.example.com"
-    }
-  }
-}
-```
-
-Every entry carries both `host` and `path`, and the last one above is an application the platform
-does not serve on a host of its own yet: `host: null`, the environment origin, and `/ci` as the
-segment it answers on there. `HttpNavigationSource` normalises the payload into a `QitsNavTree`:
-every slot flattened into one list sorted by position then label, each entry carrying its slot and
-its path prefix, plus the environment origin. `projectOrigin` rides beside `origin` and is carried
-through untouched as `tree.projectOrigin`: the same origin with the environment label **always**
-spelled out, where `origin` on the default environment is the bare apex. An application that builds
-a per-project host prefixes its own name onto it; nothing here composes anything from it, and an
-edge that does not serve it leaves the field `undefined` rather than having a frontend work the
-label out from the apex. An edge that predates slots answers the flat `{"links":[…]}` shape instead,
-and the tree carries it as `legacy` — set **only** when no slots were served, because the two are
-exclusive: `legacy` means "this platform cannot tell me its shape", and the sidebar then draws the
-flat list it always drew.
-
-`applications` carries facts about an application rather than placements of it: `apiDocs`, the path
-of its browsable API document, `origin`, where it answers, and `exposure` — normalised into
-`tree.apiDocs`, `tree.origins` (no trailing slash) and `tree.exposures`. `exposure` is present only
-as `"private"`, on an application served solely through the network-access tunnel: the public edge
-lists such an application, with its origin, only to a signed-in caller, and every public entry
-carries no key (qits-2061). A private entry's origin lands in `tree.origins` like any other.
-
-`provideQitsNavigationTree(payload)` and `provideQitsNavigationLinks([…])` answer the same contract
-from a literal — specs, stories, an `ng serve` with no platform in front of it. Nothing is fetched,
-so there is no request to flush and no pending task to wait on.
+- `{ platformDomain: 'qits.example.com' }` — the platform's apex host. The landing app answers at
+  `https://qits.example.com`, every other application at `https://<label>.qits.example.com`
+  (`projects`, `ci`, `events`, `githost`), for calls and pages alike. A value that is not a bare host
+  name (a scheme, a path, empty) is refused at once.
+- an object of the application's own, `{ api(app), page(app) }`, each answering an origin — the
+  landing app passes its `PlatformOrigins`. `''` means same-origin.
 
 **`provideQitsProjects()`** issues one `GET /projects/api/projects` and installs
 `QITS_REPOSITORIES` beside it: the repositories of whatever project is in scope, one `GET
@@ -440,91 +365,26 @@ resolve ids, and this is where the two meet.
 ## Linking to another application
 
 ```ts
-const appLinks = inject(QitsAppLinks); // providedIn: 'root'
+const appLinks = inject(QitsAppLinks); // providedIn: 'root'; needs the platform origins
 
-appLinks.href('qits-ci', '', scope()); //            https://ci.dev.example.com/qits/qits-ci/qits-ci-service/
-appLinks.href('qits-ci', 'runs/7', { project }); //  https://ci.dev.example.com/qits/runs/7
-appLinks.href('qits-artifacts', 'images', scope()); // https://dev.example.com/artifacts/images
-appLinks.origin('qits-artifacts'); //                undefined — no host of its own yet
-appLinks.environmentOrigin(); //                     https://dev.example.com — clone URLs live here
+appLinks.href('ci', '', scope()); //       https://ci.qits.example.com/qits/qits-ci/qits-ci-service/
+appLinks.href('ci', 'runs/7', { project }); // https://ci.qits.example.com/qits/runs/7
+appLinks.pageOrigin('landing'); //          https://qits.example.com
+appLinks.apiOrigin('projects'); //          https://projects.qits.example.com
+appLinks.apiUrl('projects', '/projects/api/projects'); // the same, joined to a path
+appLinks.isOn('projects'); //               whether this SPA is open on that host
 ```
 
-### Calling another application's API
+`href` is the page origin, the scope path, then the path. `apiOrigin` and `pageOrigin` drop a
+trailing slash; an origin of `''` makes the path same-origin. A cross-origin call is signed in with
+the bearer, never the session cookie (qits-1373): `HttpClient` through `qitsBearerInterceptor`,
+`QitsBearerFetch.fetch(url)` for a raw `fetch`, and `QITS_EVENT_SOURCE` for a stream, all from
+`@qits/angular`'s `provideQitsBearerSignIn`.
 
-The edge routes an application's paths on **its own host only**, so a call to another application's
-API goes to that application's origin, as `applications.<app>.origin` of the navigation states it.
-No SPA composes a hostname.
-
-```ts
-appLinks.apiOrigin('qits-projects'); //  'https://projects.dev.example.com', '' or undefined
-appLinks.apiUrl('qits-projects', '/projects/api/projects'); // the same, joined to a path
-await appLinks.whenApiUrl('qits-projects', '/projects/api/projects'); // waits for the navigation
-```
-
-| `apiOrigin(app)` | means                                                                 | the caller                       |
-| ---------------- | --------------------------------------------------------------------- | -------------------------------- |
-| `undefined`      | the navigation has not answered yet                                   | **waits**                        |
-| an origin        | the application's own, no trailing slash                              | calls it, with the bearer        |
-| `''`             | answered (or failed) with no origin for it, or no navigation provided | calls the bare path, same-origin |
-
-`apiOrigin`/`apiUrl` read a signal, so inside a `computed` or `effect` they re-run when the answer
-lands; `whenApiOrigin(app)`/`whenApiUrl(app, path)` are the promise forms, resolving at once when the
-navigation has already answered and never rejecting. A cross-origin call is signed in with the
-bearer, never the session cookie, which the edge no longer turns into an identity (qits-1373):
-`HttpClient` through `qitsBearerInterceptor`, `QitsBearerFetch.fetch(url)` for a raw `fetch`, and
-`QITS_EVENT_SOURCE` for a stream, all from `@qits/angular`'s `provideQitsBearerSignIn`. The hosted entry's origin is deliberately **not**
-a fallback: an edge too old to serve `applications.<app>.origin` is also too old to answer the CORS
-request such a call would be. `origin(app)` and `apiDocsUrl(app)` prefer the declared origin too,
-so an application with no navigation entry still has its own address.
-
-### Private applications
-
-An application with `"exposure": "private"` answers only through the network-access tunnel, so its
-origin is real but a browser off the tunnel cannot reach it — the public edge answers it with a 404.
-
-```ts
-appLinks.exposure('qits-stt'); // 'private', 'public' or undefined
-await appLinks.reachable('qits-stt', '/stt/q/health/ready'); // true or false, never rejects
-QITS_PRIVATE_APP_HINT; // the sentence to show when it is false
-```
-
-| `exposure(app)` | means                                                                                           |
-| --------------- | ----------------------------------------------------------------------------------------------- |
-| `undefined`     | the navigation has not answered yet (the moment `apiOrigin` says `undefined`)                   |
-| `'private'`     | listed with `exposure: "private"`                                                               |
-| `'public'`      | anything else: listed without the key, not listed at all, a failed navigation, or none provided |
-
-`reachable(app, probePath)` waits for the navigation like `whenApiUrl`, then resolves `true` at once
-for an application that is not private — no request. For a private one it issues one `GET
-<origin><probePath>` through `HttpClient` with `withCredentials: true` (the session cookie rides
-cross-origin; the app's bearer interceptor adds its bearer as for any platform call) and resolves
-`true` only for a 2xx inside 5 seconds: a network error, a CORS refusal, the public edge's 404, any
-other status, a private application with no origin, or no answer in time are all `false`. It never
-rejects, and the promise is kept per application and path for the life of the page, so every caller
-shares one probe. Pick a probe path that answers 2xx without side effects — a health endpoint.
-
-`QITS_PRIVATE_APP_HINT` is the one sentence every SPA shows where `reachable` said `false`: it names
-`qits network-access up` and the proxy auto-config URL `http://127.0.0.1:47813/proxy.pac`.
-
-The probe is not a library pact block: `QitsAppLinks` is no calling symbol of
-`@qits/ui-components/testing`, so the pact guard neither requires nor writes a row for it, and the
-signed-in navigation that carries `exposure` has no golden-master row either.
-
-`href` is the origin from the navigation, the scope path, then the path. An application the platform
-does **not** serve on a host of its own is reached at its own segment — the `path` every entry
-carries — under the environment origin, and the **scope is dropped** there: such an application has
-no scoped address, and spelling one would produce a URL that 404s. Only an application the platform
-names in no entry at all has no address here, and `href` says so with `undefined` rather than
-inventing one; `legacyFallback` is a caller's segment for exactly that case, and an entry's own path
-wins over it, being the platform's live statement rather than a guess frozen at release time.
-
-`entries(slot)` reads one slot, and `isCurrent(entry, scope)` says whether an entry is the page on
-screen — **host and path together**. The host alone would mark every entry of an application current
-wherever the reader is inside it; the path alone would mark the ci entry current on the docs host,
-because both spell the same repository path. An application with no host of its own is asked the
-same question in its own terms: current where the reader is on the environment origin, under its
-segment. `QITS_BROWSER_ORIGIN` is the seam a spec replaces to
-say "we are on the ci host"; its factory reads the document, so a server render has an answer too.
+`QITS_PRIVATE_APP_HINT` is the one sentence every SPA shows where a private application cannot be
+reached from this browser: it names `qits network-access up` and the proxy auto-config URL
+`http://127.0.0.1:47813/proxy.pac`. `QITS_BROWSER_ORIGIN` is the seam a spec replaces to say "we are
+on the ci host"; its factory reads the document, so a server render has an answer too.
 
 ## The layout
 
@@ -540,60 +400,37 @@ export const routes: Routes = [{ path: '', component: QitsMainLayout, children: 
 media query in TypeScript: a persistent sidebar from 768px up, a burger in the top bar below it,
 and the burger is the only state the component keeps.
 
-The sidebar, top to bottom, is what the three reads make possible:
+The sidebar, top to bottom:
 
 - **the project picker** in the top-left slot, its value the project slug;
 - **Project**, when a project is in scope — the project's own page on qits-projects, with "Project
-  setup" and the `project.detail` entries under it;
+  setup" under it;
 - **one group per component that has repositories** — `qits-ci`, `qits-projects` — in name order,
   and after them the archetype categories that still hold something — SERVICES, DAEMONS, LIBS,
   APPS, FRONTENDS, CLI, IMAGES, in that order. One row per repository, ordered by name and blind to
-  case,
-  and under the repository **in scope** the `<category>.details` entries of that repository's own
-  archetype: the slots say which _kinds_ of repository an application has something to say about,
-  which is a different question from which component it is part of. Only the repository in scope
-  opens: a tree that opened every repository would be as long as the project is big and would say
-  nothing about where the reader is;
-- **PLATFORM**, the `platform` entries, hidden while no project is in scope, because the group is
-  about one;
-- **SYSTEM**, the `system` entries, which are about the platform itself.
+  case, each on qits-projects at the repository's address.
 
-At most one row is marked current, and it is the most specific: the rows are built deepest-first and
-the first current one wins. Two rows claiming the page would be two answers to "where am I", and the
-sub-menu would have two places to go.
-
-**One application may hold several entries in one slot** — `Workspaces` and `Editor` under the
-Project node, the second one opening the same app's `editor` view. The platform files an entry under
-its slot and its label, so that is what names a row here as well: keying a row by the application
-alone would give two rows one `@for … track` key (NG0955) and one place for the sub-menu. Between
-two such rows the **longest matching subpath** is the page — `isCurrent` asks whether the reader is
-_inside_ an entry's view, which is a prefix test, so on `/qits/editor` the subpath-less sibling
-answers yes as well and would otherwise take the highlight by sitting first.
+Every row is on qits-projects' page origin, from the platform origins. A row is the page only where
+this SPA is open on the projects host; at most one row is marked current, and it is the most
+specific: the rows are built deepest-first and the first current one wins.
 
 The links leave the SPA on purpose. Each destination is its own Angular application on its own host,
 so they are plain `<a href>` full-document navigations — `routerLink` would look right and go
-nowhere. That holds for the repository rows too: they address qits-projects, not this app.
+nowhere.
 
-Four states, and no compiled-in list behind any of them:
+`[links]` draws the sidebar as a flat list instead. A **non-empty** list wins outright over the
+project tree, which is what lets a story, a spec or an `ng serve` with no platform in front of it
+render the real chrome; a layout that draws only a flat list needs no platform origins. The link
+that matches the document's base href is the current one.
 
-- **waiting** — no rows, and `aria-busy` on the `<nav>`;
-- **answered** — the tree above, or the flat list for a legacy answer;
-- **stranded** (empty answer, request failed, or no provider at all) — one link to `/` under a
-  "Navigation unavailable" line. `/` is the platform's own root rather than a registry entry, so it
-  is the one destination that cannot go stale;
+Three states, and no compiled-in list behind any of them:
+
+- **drawn** — the flat list, or the project tree above;
+- **stranded** (no list and no project in scope) — one link to `/` under a "Navigation unavailable"
+  line. `/` is the platform's own root rather than a registry entry, so it is the one destination
+  that cannot go stale;
 - **repositories still coming** — "Loading repositories…" where the groups will be, and a spoken
   alert where that read failed.
-
-A fallback list compiled in here would put back the drift this replaced _and hide it_: the chrome
-would sometimes show what the platform serves and sometimes a guess frozen at release time, with
-nothing on screen telling them apart. Nothing is guessed for an application without a host of its
-own either — the platform states its segment as the entry's `path`, so it is drawn in its slot at
-`<environment origin><path>/`. Under a repository such a row is drawn but never marked current: the
-link goes to that application's front page, which says nothing about the repository on screen.
-
-`[links]` is an explicit override in the flat shape. A **non-empty** list wins outright and the
-source is not consulted, which is what lets a story or a spec render the real chrome with no
-provider anywhere. Empty — the default — means "ask".
 
 Both halves of the picker are required. With a list but no scope the slot keeps the wordmark: a
 control that can neither say what is open nor act on a pick is worse in the most prominent place in
@@ -646,9 +483,9 @@ bootstrapApplication(App, {
 }
 ```
 
-`GET /ci/api/runs/active` on **qits-ci's own origin** (`apiOrigin('qits-ci')`), signed in with the
-bearer by the app's `qitsBearerInterceptor`; nothing is read, opened or timed before the navigation has answered,
-and no origin is compiled in here. **That listing is the single
+`GET /ci/api/runs/active` on **qits-ci's own origin** (`apiOrigin('ci')`), signed in with the
+bearer by the app's `qitsBearerInterceptor`; no origin is compiled in here, and without the platform
+origins the application fails at startup. **That listing is the single
 source of truth** and the only thing ever drawn; everything below is about when to read it again.
 
 **The count stays current while the panel is shut**, because the bolt says something on a page
@@ -657,7 +494,7 @@ and after that whenever the platform says something happened —
 
     GET /events/api/stream?names=BuildStatusChanged,BuildSuccessful,BuildFailed
 
-a stream on **qits-events' own origin** (`apiOrigin('qits-events')`), opened through
+a stream on **qits-events' own origin** (`apiOrigin('events')`), opened through
 `QITS_EVENT_SOURCE`, which defaults to `@qits/angular`'s: under `provideQitsBearerSignIn` a
 `FetchEventSource` with the bearer, otherwise the browser's `EventSource`. `@qits/angular` is
 imported by the main entry (for this and for `<qits-work-ref>`'s `QitsExit`) but declared nowhere in this package's manifest — every consuming app
@@ -714,9 +551,10 @@ are told apart by more than a colour. The status word is whatever qits-ci said, 
 never narrowed: a state this library does not know is still a pending build.
 
 **The row is the way into the run.** It links to `runs/<id>` on the ci host, at the scope path the
-reader came in through — `QitsAppLinks.href('qits-ci', …)`, a full-document navigation, because
-qits-ci is another application on a host of its own. A platform that names no ci host gives no
-honest address, and the row is then the same four facts as text rather than a link to nowhere.
+reader came in through — `QitsAppLinks.href('ci', …)`, a full-document navigation, because
+qits-ci is another application on a host of its own. A literal list (`provideQitsBuildList`) on a
+page with no platform origins has no honest address, and the row is then the same four facts as
+text rather than a link to nowhere.
 
 **And, where qits-ci predicted one, the run's shape — per step, and boundary-true.** Under the facts
 sits `QitsStepProgress`, this library's own segmented track, with `expectedStepDurationsMillis` for
@@ -807,10 +645,10 @@ Without a project, and on the server, the HTML is left byte for byte as rendered
 `qitsLinkWorkIds(root, project, injector)` is the function under it, for a subtree drawn some other
 way; it answers a disposer that destroys every reference and puts its text back.
 
-**This is the fifth read, and the same rule as the other four**: the brief of an id in a commit
+**This read follows the same rule as the others**: the brief of an id in a commit
 subject is something no application rendering the commit has. `QitsWorkBriefs` (root) asks
 qits-projects for it — `GET /projects/api/projects/{project}/work/briefs?id=qits-1,qits-2`, the ids
-comma-separated in one `id`, on qits-projects' own origin through `QitsAppLinks.whenApiUrl` and the
+comma-separated in one `id`, on qits-projects' own origin through `QitsAppLinks.apiUrl` and the
 app's `HttpClient` — and:
 
 - coalesces every `request(project, qualifiedId)` of one tick (a microtask, so zoneless works) into
@@ -846,9 +684,9 @@ would do the placement in CSS, but is not in every browser the platform serves y
 **The link** is `QITS_WORK_LINK`, `(project, qualifiedId) => QitsWorkLink`, one of two:
 
 - `{ href }` — a full-document link, to another application. The default is the item's page on the
-  **landing app**, the apex host that serves `/projects/<slug>/work/detail/<qualifiedId>`: the
-  navigation's `applications.qits-landing.origin` (`QitsAppLinks.origin('qits-landing')`), else the
-  environment origin (the apex itself on the platform), else the bare path.
+  **landing app**, the apex host that serves `/projects/<slug>/work/detail/<qualifiedId>`:
+  `QITS_PLATFORM_ORIGINS.page('landing')`. Without the platform origins the default link fails when
+  it is first injected; an application whose work pages are its own replaces it instead.
 - `{ exit, params }` (`QitsWorkExitLink`) — a page of the application rendering the reference: an
   exit the app declares with `@qits/angular`'s `outcomes()`, and its path params. The panel renders
   it through `QitsExit` (`@qits/angular` `>= 2026.1109.234938`): a real `href`, `data-qits-outcome`
@@ -890,7 +728,7 @@ does not can leave `QITS_MERMAID_LOADER` alone or replace it with a stub.
 ## Pacts of the library's calls: `@qits/ui-components/testing`
 
 Every read above is a REST call this library makes on behalf of whichever SPA embeds it — to
-qits-edge, qits-projects, qits-ci and qits-githost. The library cannot pact them itself (ticket
+qits-projects, qits-ci and qits-githost. The library cannot pact them itself (ticket
 qits-1284): each SPA turns on a different set of features and pins its own version, and a pact
 naming the library as the consumer would claim every call for every SPA. So **each consuming
 frontend records them**, in one spec, through this package's secondary entry point:
@@ -916,7 +754,6 @@ do not hold — a provider moved into a route, out of `appConfig`'s sight, canno
 
 | Feature        | Turned on by                                                                                              | Provider / operations                                                      | `qits-trigger.interaction`            |
 | -------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------- |
-| `NAVIGATION`   | `QITS_NAVIGATION` (`provideQitsNavigation`)                                                               | qits-edge-service `getMainNavigation`                                      | `show-main-navigation`                |
 | `PROJECTS`     | `QITS_PROJECTS` (`provideQitsProjects`)                                                                   | qits-projects-service `listProjects`                                       | `show-project-picker`                 |
 | `REPOSITORIES` | `QITS_PROJECTS`/`QITS_REPOSITORIES`, `QitsProjectRepositoryLookup`                                        | qits-projects-service `listProjectRepositories`                            | `show-project-repositories`           |
 | `ACTIVE_RUNS`  | `QITS_BUILDS` (`provideQitsBuilds`)                                                                       | qits-ci-service `listActiveRuns`                                           | `show-active-builds`                  |
@@ -928,8 +765,7 @@ do not hold — a provider moved into a route, out of `appConfig`'s sight, canno
 A consumer adds, as devDependencies, `@pact-foundation/pact` (17.1.4) and `@qits/angular` — which
 this package deliberately does not declare, not even as optional peers — and the golden-master
 package of each provider it calls:
-`@qits/edge-golden-masters`, `@qits/projects-golden-masters`, `@qits/ci-golden-masters`,
-`@qits/githost-golden-masters`. Each block is exported on its own too (`UI_COMPONENTS_BLOCKS`), and
+`@qits/projects-golden-masters`, `@qits/ci-golden-masters`, `@qits/githost-golden-masters`. Each block is exported on its own too (`UI_COMPONENTS_BLOCKS`), and
 this repository's own spec runs every one of them against a mock server, so the rows stay checked
 here; it commits no pact of its own.
 

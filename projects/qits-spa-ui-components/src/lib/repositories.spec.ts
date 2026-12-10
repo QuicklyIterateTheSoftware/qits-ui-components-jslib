@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { provideQitsPlatformOrigins } from './platform-origins';
 import {
   provideQitsRepositories,
   provideQitsRepositoryList,
@@ -27,6 +28,8 @@ describe('provideQitsRepositories', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: QITS_SCOPE, useValue: scope },
+        // Same-origin: these specs are about when and what is read, not about where qits-projects is.
+        provideQitsPlatformOrigins({ api: () => '', page: () => '' }),
         provideQitsRepositories(),
       ],
     });

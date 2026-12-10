@@ -1,9 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { PLATFORM_ID, signal } from '@angular/core';
+import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { QITS_NAVIGATION, toNavTree } from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 import {
   provideQitsWorkBriefs,
   QITS_WORK_BRIEFS_MAX_IDS,
@@ -132,18 +132,7 @@ describe('QitsWorkBriefs over HTTP', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        {
-          provide: QITS_NAVIGATION,
-          useValue: {
-            tree: signal(
-              toNavTree({
-                slots: {},
-                applications: { 'qits-projects': { origin: 'https://projects.qits.example' } },
-              }),
-            ),
-            failed: signal(false),
-          },
-        },
+        provideQitsPlatformOrigins({ platformDomain: 'qits.example' }),
       ],
     });
     const briefs = TestBed.inject(QitsWorkBriefs);
@@ -166,14 +155,34 @@ describe('QitsWorkBriefs over HTTP', () => {
 
   it('marks the ids missing when the read fails', async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideQitsPlatformOrigins({ platformDomain: 'qits.example' }),
+      ],
     });
     const one = TestBed.inject(QitsWorkBriefs).request('qits', 'qits-1');
     await settle();
     TestBed.inject(HttpTestingController)
-      .expectOne('/projects/api/projects/qits/work/briefs?id=qits-1')
+      .expectOne('https://projects.qits.example/projects/api/projects/qits/work/briefs?id=qits-1')
       .flush('no', { status: 503, statusText: 'Unavailable' });
     await settle();
     expect(one()).toBeUndefined();
+  });
+});
+
+describe('QitsWorkBriefs without the platform origins', () => {
+  it('fails at once with the default read, and names the provider', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    expect(() => TestBed.inject(QitsWorkBriefs)).toThrow(/provideQitsPlatformOrigins/);
+  });
+
+  it('needs no origins where the application gives its own source', () => {
+    TestBed.configureTestingModule({
+      providers: [provideQitsWorkBriefs(async () => [])],
+    });
+    expect(TestBed.inject(QitsWorkBriefs)).toBeDefined();
   });
 });

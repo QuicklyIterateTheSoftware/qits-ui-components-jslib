@@ -26,7 +26,7 @@ import { QITS_REPOSITORIES } from './repositories';
 export type QitsCategory =
   'services' | 'daemons' | 'libs' | 'apps' | 'frontends' | 'cli' | 'images';
 
-/** Every category, in the order the sidebar draws its groups — the edge's slot order. */
+/** Every category, in the order the sidebar draws its groups. */
 export const QITS_CATEGORIES: readonly QitsCategory[] = [
   'services',
   'daemons',
@@ -318,13 +318,9 @@ export class UrlScope implements QitsScopeSource {
       return;
     }
     const links = this.injector.get(QitsAppLinks);
-    const href = links.href(
-      'qits-projects',
-      '',
-      projectSlug ? { project: projectSlug } : {},
-      '/projects/',
+    this.doc.location.assign(
+      links.href('projects', '', projectSlug ? { project: projectSlug } : {}),
     );
-    if (href) this.doc.location.assign(href);
   }
 }
 
@@ -333,7 +329,8 @@ export class UrlScope implements QitsScopeSource {
  *
  * ```ts
  * bootstrapApplication(App, {
- *   providers: [provideHttpClient(), provideRouter(routes), provideQitsNavigation(),
+ *   providers: [provideHttpClient(), provideRouter(routes),
+ *               provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' }),
  *               provideQitsProjects(), provideQitsScope('repository')],
  * });
  * ```

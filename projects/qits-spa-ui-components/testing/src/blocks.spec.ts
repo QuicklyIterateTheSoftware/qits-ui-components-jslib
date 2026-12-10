@@ -71,7 +71,6 @@ describe('@qits/ui-components/testing blocks', () => {
       written(provider)
         .interactions.map((i) => i.description)
         .sort();
-    expect(descriptions('qits-edge-service')).toEqual(['show-main-navigation: getMainNavigation']);
     expect(descriptions('qits-projects-service')).toEqual([
       'show-project-picker: listProjects',
       'show-project-repositories: listProjectRepositories',
@@ -120,7 +119,6 @@ describe('@qits/ui-components/testing blocks', () => {
 
   it('covers every feature', () => {
     const features: UiComponentsFeature[] = [
-      'NAVIGATION',
       'PROJECTS',
       'REPOSITORIES',
       'ACTIVE_RUNS',

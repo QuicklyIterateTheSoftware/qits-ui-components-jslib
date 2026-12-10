@@ -2,13 +2,12 @@
 import { goldenMasters, type GoldenMasters } from '@qits/angular/testing';
 
 /**
- * The four providers this library calls, each as its pact names it (the repository) and as its
+ * The three providers this library calls, each as its pact names it (the repository) and as its
  * golden-master package names it (the application, in `index.json`'s `provider`). The packages are
  * devDependencies of the CONSUMER, so qits-maintenance bumps them there and each SPA pacts against
  * the answers its own pinned providers recorded.
  */
 export const UI_COMPONENTS_PROVIDERS = {
-  'qits-edge-service': { app: 'qits-edge', package: '@qits/edge-golden-masters' },
   'qits-projects-service': { app: 'qits-projects', package: '@qits/projects-golden-masters' },
   'qits-ci-service': { app: 'qits-ci', package: '@qits/ci-golden-masters' },
   'qits-githost-goservice': { app: 'qits-githost', package: '@qits/githost-golden-masters' },

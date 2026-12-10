@@ -3,14 +3,13 @@ import {
   inject,
   Injectable,
   InjectionToken,
-  Injector,
   makeEnvironmentProviders,
   type EnvironmentProviders,
   type Type,
 } from '@angular/core';
-import { map, Observable, switchMap } from 'rxjs';
+import { map, Observable, of } from 'rxjs';
 
-import { afterApiOrigin, QitsAppLinks } from './app-links';
+import { QitsAppLinks } from './app-links';
 import { QITS_CONTRACTS_REPORT_KIND } from './contracts-report';
 import { QITS_COVERAGE_KIND, QitsCoverageReport } from './coverage-report';
 import { QITS_ENTITY_CHANGES_REPORT_KIND } from './entity-changes-report';
@@ -88,8 +87,8 @@ export interface QitsReportContext {
   readonly commitSha: string;
   readonly baseline: QitsReportBaseline | null;
   /**
-   * qits-ci's origin as the navigation states it — `''` where it names none and the reads go
-   * same-origin. For a kind that has a further read of its own to make on qits-ci; qits-755's code
+   * qits-ci's API origin, from the platform origins — `''` where the application states the reads
+   * go same-origin. For a kind that has a further read of its own to make on qits-ci; qits-755's code
    * preview reads qits-githost instead, on that application's own origin.
    */
   readonly ciOrigin: string;
@@ -249,13 +248,12 @@ export function provideQitsScreenshotsReportKind(): EnvironmentProviders {
 export const QITS_REPORTS_PATH = '/ci/api/runs';
 
 /**
- * The four reads of qits-ci's report doors.
+ * The four reads of qits-ci's report APIs.
  *
- * Every read goes to **qits-ci's own origin** — `QitsAppLinks.apiOrigin('qits-ci')`, the origin the
- * navigation states — and waits for the navigation to state it, exactly as `provideQitsBuilds`
- * does; nothing here composes a hostname. Every read goes through the app's `HttpClient`, whose
- * `qitsBearerInterceptor` (`@qits/angular`) signs it with the bearer — not the session cookie, which
- * the edge no longer turns into an identity (qits-1373).
+ * Every read goes to **qits-ci's own origin** — `QitsAppLinks.apiOrigin('ci')`, from the platform
+ * origins the application provides; nothing here composes a hostname. Every read goes through the
+ * app's `HttpClient`, whose `qitsBearerInterceptor` (`@qits/angular`) signs it with the bearer —
+ * not the session cookie (qits-1373).
  *
  * Injectable on purpose rather than a set of functions: a story or a spec replaces the whole read
  * with `{ provide: QitsReportsClient, useValue: fake }`.
@@ -264,20 +262,10 @@ export const QITS_REPORTS_PATH = '/ci/api/runs';
 export class QitsReportsClient {
   private readonly http = inject(HttpClient);
   private readonly links = inject(QitsAppLinks);
-  private readonly injector = inject(Injector);
 
-  /**
-   * qits-ci's API origin once the navigation has answered — `''` where it names none. Emits once,
-   * synchronously on subscribe when the navigation has already answered; unsubscribing stops the
-   * wait.
-   */
+  /** qits-ci's API origin. Emits once, synchronously on subscribe. */
   origin(): Observable<string> {
-    return new Observable<string>((subscriber) =>
-      afterApiOrigin(this.links, 'qits-ci', this.injector, (origin) => {
-        subscriber.next(origin);
-        subscriber.complete();
-      }),
-    );
+    return of(this.links.apiOrigin('ci'));
   }
 
   /** `GET /ci/api/runs/{runId}/reports` — the run, its baseline and every report's summary. */
@@ -305,11 +293,7 @@ export class QitsReportsClient {
   }
 
   private get<T>(path: string): Observable<T> {
-    // The wait for the navigation starts on subscribe, and an unsubscribed read costs nothing;
-    // `apiUrl` is read after the wait, when it is known to be defined.
-    return this.origin().pipe(
-      switchMap(() => this.http.get<T>(this.links.apiUrl('qits-ci', path) ?? path)),
-    );
+    return this.http.get<T>(this.links.apiUrl('ci', path));
   }
 }
 

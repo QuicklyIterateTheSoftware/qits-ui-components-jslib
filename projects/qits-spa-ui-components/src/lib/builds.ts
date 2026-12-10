@@ -2,16 +2,17 @@ import { HttpClient } from '@angular/common/http';
 import {
   DestroyRef,
   inject,
-  Injector,
   InjectionToken,
   makeEnvironmentProviders,
+  provideEnvironmentInitializer,
   signal,
   type EnvironmentProviders,
   type Signal,
 } from '@angular/core';
 import { QITS_EVENT_SOURCE as QITS_SIGN_IN_EVENT_SOURCE } from '@qits/angular';
 
-import { afterApiOrigin, QitsAppLinks } from './app-links';
+import { QitsAppLinks } from './app-links';
+import { injectQitsPlatformOrigins } from './platform-origins';
 
 /** A build under way. The one status the panel draws differently, because it is the one moving. */
 export const QITS_BUILD_RUNNING = 'RUNNING';
@@ -147,13 +148,11 @@ export interface QitsBuildsSource {
 export const QITS_BUILDS = new InjectionToken<QitsBuildsSource>('QITS_BUILDS');
 
 /**
- * Where the active runs are asked for: this path, on **qits-ci's own origin** — the
- * `applications.qits-ci.origin` the navigation serves (`QitsAppLinks.apiOrigin`). The edge routes
- * `/ci` on qits-ci's host only, so from any other SPA this is a cross-origin read that waits for the
- * navigation to say where qits-ci is. It goes through the app's `HttpClient`, whose
- * `qitsBearerInterceptor` (`@qits/angular`) signs it with the bearer: the edge no longer asserts an
- * identity from the session cookie (qits-1373). No origin is compiled in here: only the edge knows
- * it.
+ * Where the active runs are asked for: this path, on **qits-ci's own origin** —
+ * `QITS_PLATFORM_ORIGINS.api('ci')` (`QitsAppLinks.apiOrigin`). Every application answers on its
+ * own host only, so from any other SPA this is a cross-origin read. It goes through the app's
+ * `HttpClient`, whose `qitsBearerInterceptor` (`@qits/angular`) signs it with the bearer
+ * (qits-1373). No origin is compiled in here: the application states it.
  *
  * **This listing is the single source of truth**, and the only one. Everything below is about when
  * to read it again, never about what it says.
@@ -162,7 +161,7 @@ export const QITS_BUILDS_URL = '/ci/api/runs/active';
 
 /**
  * The live stream that says *something has happened, go and look* — this path on **qits-events'
- * own origin** (`QitsAppLinks.apiOrigin('qits-events')`), for {@link QITS_BUILDS_URL}'s reason,
+ * own origin** (`QitsAppLinks.apiOrigin('events')`), for {@link QITS_BUILDS_URL}'s reason,
  * opened through {@link QITS_EVENT_SOURCE}, which signs it with the bearer.
  *
  * <p>The three names are the whole run lifecycle. `BuildStatusChanged` fires on every transition of
@@ -378,7 +377,7 @@ export function toBuilds(body: QitsBuildRuns | null | undefined): readonly QitsB
  * and keep asking every few seconds", because a reader watching a run move wants it moving, and a
  * stream frame per second of a build's progress is not something qits-ci publishes.
  *
- * <p>Deliberately no rxjs import, for the reason `HttpNavigationSource` gives: `subscribe()`'s
+ * <p>Deliberately no rxjs import: `subscribe()`'s
  * return value is used, never named, so this package keeps its three peer dependencies.
  */
 class HttpBuildsSource implements QitsBuildsSource {
@@ -399,15 +398,13 @@ class HttpBuildsSource implements QitsBuildsSource {
   private failures = 0;
   private watching = false;
   private stopped = false;
-  /** Where the listing and the stream are — `undefined` until the navigation has said. */
-  private url: string | undefined = undefined;
-  private streamUrl: string | undefined = undefined;
-  private waiting: (() => void) | undefined = undefined;
+  /** Where the listing and the stream are. */
+  private readonly url: string;
+  private readonly streamUrl: string;
 
   /**
-   * `url` and `streamUrl` given are used exactly as given; each one left unsaid waits for its
-   * application's origin — qits-ci for the listing, qits-events for the stream — and nothing at all
-   * is read, opened or timed before both are known.
+   * `url` and `streamUrl` given are used exactly as given; each one left unsaid goes to its
+   * application's origin — qits-ci for the listing, qits-events for the stream.
    */
   constructor(
     url: string | undefined,
@@ -417,30 +414,13 @@ class HttpBuildsSource implements QitsBuildsSource {
     private readonly openStream: QitsEventSourceFactory | null,
   ) {
     inject(DestroyRef).onDestroy(() => this.stop());
-    const start = (listing: string, stream: string) => {
-      this.waiting = undefined;
-      if (this.stopped) return;
-      this.url = listing;
-      this.streamUrl = stream;
-      // The listing first and the stream second, in that order and both at once: the read is what
-      // makes the bolt true now, the stream is what keeps it true, and neither waits for the other.
-      this.read();
-      this.connect();
-      this.cadence();
-    };
-    if (url !== undefined && streamUrl !== undefined) {
-      start(url, streamUrl);
-      return;
-    }
-    const links = inject(QitsAppLinks);
-    const injector = inject(Injector);
-    // Both origins come out of the one navigation answer, so waiting for one is waiting for both.
-    this.waiting = afterApiOrigin(links, 'qits-ci', injector, () =>
-      start(
-        url ?? links.apiUrl('qits-ci', QITS_BUILDS_URL) ?? QITS_BUILDS_URL,
-        streamUrl ?? links.apiUrl('qits-events', QITS_BUILDS_STREAM_URL) ?? QITS_BUILDS_STREAM_URL,
-      ),
-    );
+    this.url = url ?? inject(QitsAppLinks).apiUrl('ci', QITS_BUILDS_URL);
+    this.streamUrl = streamUrl ?? inject(QitsAppLinks).apiUrl('events', QITS_BUILDS_STREAM_URL);
+    // The listing first and the stream second, in that order and both at once: the read is what
+    // makes the bolt true now, the stream is what keeps it true, and neither waits for the other.
+    this.read();
+    this.connect();
+    this.cadence();
   }
 
   watch(watching: boolean): void {
@@ -463,7 +443,7 @@ class HttpBuildsSource implements QitsBuildsSource {
    * an attempt rather than the stream.
    */
   private connect(): void {
-    if (this.stopped || this.stream || !this.openStream || this.streamUrl === undefined) return;
+    if (this.stopped || this.stream || !this.openStream) return;
     if (this.failures >= QITS_BUILDS_STREAM_ATTEMPTS) return;
     const stream = this.openStream(this.streamUrl);
     this.stream = stream;
@@ -508,8 +488,6 @@ class HttpBuildsSource implements QitsBuildsSource {
    * rate, and a restarted interval is a tick that never comes.
    */
   private cadence(): void {
-    // Not started yet: nowhere to read, so no timer either. Starting calls this again.
-    if (this.url === undefined) return;
     const period = this.watching
       ? this.intervalMs
       : this.stream
@@ -526,8 +504,6 @@ class HttpBuildsSource implements QitsBuildsSource {
   /** The application is going away: every timer, the stream and a read in flight, all of them. */
   private stop(): void {
     this.stopped = true;
-    this.waiting?.();
-    this.waiting = undefined;
     clearInterval(this.timer);
     clearTimeout(this.coalescing);
     this.timer = undefined;
@@ -544,7 +520,6 @@ class HttpBuildsSource implements QitsBuildsSource {
    * tick comes is dropped, because its answer is already the older of the two.
    */
   private read(): void {
-    if (this.url === undefined) return;
     this.cancel?.();
     const subscription = this.http.get<QitsBuildRuns>(this.url).subscribe({
       next: (body) => {
@@ -572,8 +547,9 @@ class HttpBuildsSource implements QitsBuildsSource {
  * page, and draws a bolt that says out loud that it does not know.
  *
  * Providing it is what puts the bolt there: an application that provides nothing has no bolt, in the
- * same way it has no picker. The listing goes to qits-ci's own origin and the stream to qits-events'
- * once `provideQitsNavigation()` has said where those are; nothing goes out before. Pass `url` to
+ * same way it has no picker. The listing goes to qits-ci's own origin and the stream to qits-events',
+ * both from `provideQitsPlatformOrigins(...)`; without those origins the application fails at
+ * startup, unless both `url` and `streamUrl` are given. Pass `url` to
  * point at something other than `/ci/api/runs/active` there — a fixture, a dev proxy prefix, used
  * exactly as given — `intervalMs` to poll at another rate while the panel is open,
  * `fallbackIntervalMs` for the closed-panel rate where there is no stream, and `streamUrl` to
@@ -596,6 +572,10 @@ export function provideQitsBuilds(options?: {
   const fallbackIntervalMs = options?.fallbackIntervalMs ?? QITS_BUILDS_FALLBACK_INTERVAL_MS;
   const streamUrl = options?.streamUrl;
   return makeEnvironmentProviders([
+    // The origins are checked at startup, not at the first read: a missing provider is an error.
+    provideEnvironmentInitializer(() => {
+      if (url === undefined || streamUrl === undefined) injectQitsPlatformOrigins();
+    }),
     {
       provide: QITS_BUILDS,
       useFactory: () =>

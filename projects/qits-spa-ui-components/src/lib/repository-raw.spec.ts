@@ -1,29 +1,24 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { QITS_NAVIGATION, toNavTree, type QitsNavTree } from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 import { QITS_REPOSITORY_RAW_CACHE_SIZE, QitsRepositoryRawClient } from './repository-raw';
 
 const GITHOST = 'https://githost.qits.example';
-const ORIGINS = { slots: {}, applications: { 'qits-githost': { origin: GITHOST } } };
 const REPO = '488363a1-6ba0-4101-948a-14a8bfcb9e79';
 const RAW = `${GITHOST}/githost/api/repositories/${REPO}/raw`;
 
 describe('QitsRepositoryRawClient', () => {
-  let tree: ReturnType<typeof signal<QitsNavTree | undefined>>;
-
-  function setup(answered = true): {
+  function setup(): {
     client: QitsRepositoryRawClient;
     http: HttpTestingController;
   } {
-    tree = signal<QitsNavTree | undefined>(answered ? toNavTree(ORIGINS) : undefined);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: QITS_NAVIGATION, useValue: { tree, failed: signal(false) } },
+        provideQitsPlatformOrigins({ platformDomain: 'qits.example' }),
       ],
     });
     return {
@@ -47,15 +42,6 @@ describe('QitsRepositoryRawClient', () => {
     const bytes = new Blob(['png']);
     request.flush(bytes);
     expect(await read).toBe(bytes);
-  });
-
-  it('asks nothing until the navigation says where qits-githost is', () => {
-    const { client, http } = setup(false);
-    void client.raw(REPO, 'abc123', 'a.png');
-    http.expectNone(() => true);
-    tree.set(toNavTree(ORIGINS));
-    TestBed.tick();
-    http.expectOne((r) => r.url === RAW).flush(new Blob(['png']));
   });
 
   it('answers a second read of the same file from memory, and retries one that failed', async () => {

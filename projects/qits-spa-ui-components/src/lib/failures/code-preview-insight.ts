@@ -4,12 +4,13 @@ import {
   computed,
   effect,
   inject,
+  Injector,
   input,
   signal,
   untracked,
 } from '@angular/core';
 
-import { QITS_GITHOST_HOST, QitsAppLinks } from '../app-links';
+import { QitsAppLinks } from '../app-links';
 import { QITS_PROJECTS } from '../projects';
 import type { QitsReportContext } from '../reports';
 import {
@@ -115,7 +116,11 @@ export class QitsCodePreview {
   private readonly repositories = inject(QITS_REPOSITORIES, { optional: true });
   private readonly scope = inject(QITS_SCOPE, { optional: true });
   private readonly projects = inject(QITS_PROJECTS, { optional: true });
-  private readonly links = inject(QitsAppLinks);
+  /** Asked for only when a link is drawn: the rest of the view needs no platform origins. */
+  private readonly injector = inject(Injector);
+  private get links(): QitsAppLinks {
+    return this.injector.get(QitsAppLinks);
+  }
   private readonly files = inject(QitsSourceFiles);
   private readonly lookup = inject(QitsProjectRepositoryLookup);
 
@@ -274,7 +279,7 @@ export class QitsCodePreview {
       query.push(`lines=${lineStart === lineEnd ? lineStart : `${lineStart}-${lineEnd}`}`);
     }
     const path = `branches/${encodeURIComponent(sha)}${query.length ? `?${query.join('&')}` : ''}`;
-    return this.links.href(this.links.appAt(QITS_GITHOST_HOST), path, {
+    return this.links.href('githost', path, {
       project,
       group,
       repository: target.repository.name,

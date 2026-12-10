@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { PRIMARY_OUTLET, provideRouter, Router } from '@angular/router';
 
 import { QITS_BROWSER_ORIGIN } from './app-links';
-import { provideQitsNavigationTree } from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 import { provideQitsProjectList } from './projects';
 import { provideQitsRepositoryList, type QitsRepository } from './repositories';
 import {
@@ -175,22 +175,6 @@ describe('UrlScope', () => {
     return (primary?.segments ?? []).map((segment) => segment.path);
   }
 
-  const NAVIGATION = {
-    origin: 'https://dev.example.com',
-    slots: {
-      system: [
-        {
-          app: 'qits-projects',
-          label: 'Overview',
-          host: 'projects',
-          path: '/projects',
-          origin: 'https://projects.dev.example.com',
-          position: 1,
-        },
-      ],
-    },
-  };
-
   /** A document that records where it was sent, so a jump between hosts can be asserted. */
   function documentStub(): {
     location: { origin: string; assign: (href: string) => void; pathname: string };
@@ -216,7 +200,7 @@ describe('UrlScope', () => {
       providers: [
         provideRouter([{ path: '**', component: Blank }]),
         provideLocationMocks(),
-        provideQitsNavigationTree(NAVIGATION),
+        provideQitsPlatformOrigins({ platformDomain: 'dev.example.com' }),
         provideQitsProjectList([{ id: 'p1', slug: 'qits', name: 'qits' }]),
         provideQitsRepositoryList(repositories),
         { provide: DOCUMENT, useValue: doc },

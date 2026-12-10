@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { inject, Injectable, Injector, PendingTasks } from '@angular/core';
+import { inject, Injectable, PendingTasks } from '@angular/core';
 
-import { afterApiOrigin, QITS_GITHOST_HOST, QitsAppLinks } from './app-links';
+import { QitsAppLinks } from './app-links';
 import { QITS_GITHOST_REPOSITORIES_PATH } from './failures/source-files';
 
 /** How many answers {@link QitsRepositoryRawClient} keeps; the least recently used goes first. */
@@ -12,10 +12,9 @@ export const QITS_REPOSITORY_RAW_CACHE_SIZE = 40;
  * `GET /githost/api/repositories/{repositoryId}/raw?rev=&path=` (qits-762), the door that answers
  * bytes to a browser where `/file` answers JSON and `/git/…/blob` refuses a session.
  *
- * The read goes to **qits-githost's own origin** — `QitsAppLinks.apiOrigin`, found by its host `githost` (`QitsAppLinks.appAt`), — and
- * waits for the navigation to state it, the way `provideQitsBuilds` waits for qits-ci's; nothing
- * here composes a hostname. It goes through the app's `HttpClient`, whose `qitsBearerInterceptor`
- * (`@qits/angular`) signs it with the bearer.
+ * The read goes to **qits-githost's own origin** — `QitsAppLinks.apiOrigin('githost')`, from the
+ * platform origins the application provides; nothing here composes a hostname. It goes through the
+ * app's `HttpClient`, whose `qitsBearerInterceptor` (`@qits/angular`) signs it with the bearer.
  *
  * It keeps the last {@link QITS_REPOSITORY_RAW_CACHE_SIZE} answers in memory, keyed by repository,
  * revision and path, so re-opening a screenshot costs nothing: at a commit sha the answer can never
@@ -28,7 +27,6 @@ export const QITS_REPOSITORY_RAW_CACHE_SIZE = 40;
 export class QitsRepositoryRawClient {
   private readonly http = inject(HttpClient);
   private readonly links = inject(QitsAppLinks);
-  private readonly injector = inject(Injector);
   private readonly pending = inject(PendingTasks);
   /** Insertion order is recency: a hit moves its key to the end, an overflow drops the first. */
   private readonly cache = new Map<string, Promise<Blob>>();
@@ -55,16 +53,14 @@ export class QitsRepositoryRawClient {
 
   private fetch(repositoryId: string, rev: string, path: string): Promise<Blob> {
     const done = this.pending.add();
+    const url = `${QITS_GITHOST_REPOSITORIES_PATH}/${encodeURIComponent(repositoryId)}/raw`;
     return new Promise<Blob>((resolve, reject) => {
-      afterApiOrigin(this.links, this.links.appAt(QITS_GITHOST_HOST), this.injector, () => {
-        const url = `${QITS_GITHOST_REPOSITORIES_PATH}/${encodeURIComponent(repositoryId)}/raw`;
-        this.http
-          .get(this.links.apiUrl(this.links.appAt(QITS_GITHOST_HOST), url) ?? url, {
-            params: new HttpParams().set('rev', rev).set('path', path),
-            responseType: 'blob',
-          })
-          .subscribe({ next: resolve, error: reject });
-      });
+      this.http
+        .get(this.links.apiUrl('githost', url), {
+          params: new HttpParams().set('rev', rev).set('path', path),
+          responseType: 'blob',
+        })
+        .subscribe({ next: resolve, error: reject });
     }).finally(done);
   }
 }

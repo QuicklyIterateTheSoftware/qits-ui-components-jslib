@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
+
+import { provideQitsPlatformOrigins } from './platform-origins';
 import { provideQitsWorkBriefs, type QitsWorkBrief } from './work-briefs';
 import { QitsWorkRef } from './work-ref';
 
@@ -35,7 +37,12 @@ describe('QitsWorkRef (screenshots)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     // Never asked: the brief is given. A source that answers nothing, so no request is possible.
-    TestBed.configureTestingModule({ providers: [provideQitsWorkBriefs(async () => [])] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideQitsWorkBriefs(async () => []),
+        provideQitsPlatformOrigins({ platformDomain: 'qits.example' }),
+      ],
+    });
   });
 
   afterEach(() => {

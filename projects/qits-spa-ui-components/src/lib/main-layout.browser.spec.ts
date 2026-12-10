@@ -3,11 +3,10 @@ import { provideRouter } from '@angular/router';
 import { page } from 'vitest/browser';
 import { mount, showing } from '../testing/browser/mount';
 import { QITS_BROWSER_ORIGIN } from './app-links';
-import { QitsMainLayout } from './main-layout';
-import { provideQitsNavigationLinks, type QitsNavLink } from './navigation';
+import { QitsMainLayout, type QitsNavLink } from './main-layout';
 
 /**
- * Screenshots of the main layout with literal navigation links (no request is made): the side
+ * Screenshots of the main layout with a literal list of links (no request is made): the side
  * navigation at a wide viewport, and at a phone's width the bar closed and the menu open. The
  * layout fills the viewport's height, so each test sets the viewport it is shot at.
  */
@@ -30,7 +29,6 @@ describe('QitsMainLayout (screenshots)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        provideQitsNavigationLinks(LINKS),
         { provide: QITS_BROWSER_ORIGIN, useValue: 'https://projects.dev.example.com' },
       ],
     });
@@ -42,20 +40,28 @@ describe('QitsMainLayout (screenshots)', () => {
 
   it('draws the side navigation at a wide viewport', async () => {
     await page.viewport(WIDE.width, WIDE.height);
-    const { host, view } = await mount(QitsMainLayout, { brand: 'qits' }, 'display: block');
+    const { host, view } = await mount(
+      QitsMainLayout,
+      { brand: 'qits', links: LINKS },
+      'display: block',
+    );
     await showing(host, 'Deployments');
     await expect.element(view()).toMatchScreenshot('wide', { kind: 'DATA' });
   });
 
   it('draws the bar with the menu closed at a phone width', async () => {
     await page.viewport(NARROW.width, NARROW.height);
-    const { view } = await mount(QitsMainLayout, { brand: 'qits' }, 'display: block');
+    const { view } = await mount(QitsMainLayout, { brand: 'qits', links: LINKS }, 'display: block');
     await expect.element(view()).toMatchScreenshot('narrow-closed', { kind: 'DATA' });
   });
 
   it('opens the menu at a phone width', async () => {
     await page.viewport(NARROW.width, NARROW.height);
-    const { fixture, view } = await mount(QitsMainLayout, { brand: 'qits' }, 'display: block');
+    const { fixture, view } = await mount(
+      QitsMainLayout,
+      { brand: 'qits', links: LINKS },
+      'display: block',
+    );
     await view().getByRole('button', { name: 'Toggle navigation' }).click();
     await fixture.whenStable();
     await expect.element(view().getByRole('link', { name: 'Deployments' })).toBeVisible();

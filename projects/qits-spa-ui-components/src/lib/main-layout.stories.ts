@@ -12,15 +12,9 @@ import { QITS_BROWSER_ORIGIN } from './app-links';
 import { QitsBadge } from './badge';
 import { provideQitsBuildList, QITS_BUILDS, type QitsBuild } from './builds';
 import { QitsCard } from './card';
-import { QitsMainLayout } from './main-layout';
+import { QitsMainLayout, type QitsNavLink } from './main-layout';
 import { QitsNavSubmenu } from './nav-submenu';
-import {
-  provideQitsNavigationLinks,
-  provideQitsNavigationTree,
-  QITS_NAVIGATION,
-  type QitsNavigation,
-  type QitsNavLink,
-} from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 import { provideQitsProjectList, QITS_PROJECTS, type QitsProject } from './projects';
 import { provideQitsRepositoryList, type QitsRepository } from './repositories';
 import { QITS_SCOPE, type QitsScope } from './scope';
@@ -42,124 +36,8 @@ class Child {
 }
 
 const PROJECTS_ORIGIN = 'https://projects.dev.example.com';
-const CI_ORIGIN = 'https://ci.dev.example.com';
 
-/** What a running platform answers with: one entry per application, filed under a slot. */
-const DEMO_NAVIGATION: QitsNavigation = {
-  environment: 'dev',
-  origin: 'https://dev.example.com',
-  slots: {
-    system: [
-      {
-        app: 'qits-projects',
-        label: 'Overview',
-        host: 'projects',
-        path: '/projects',
-        origin: PROJECTS_ORIGIN,
-        position: 1,
-      },
-      {
-        app: 'qits-platform-mirror',
-        label: 'Mirror',
-        host: 'mirror',
-        path: '/mirror',
-        origin: 'https://mirror.dev.example.com',
-        position: 2,
-      },
-      {
-        app: 'qits-platform-system',
-        label: 'System',
-        host: 'system',
-        path: '/system',
-        origin: 'https://system.dev.example.com',
-        position: 4,
-      },
-    ],
-    platform: [
-      {
-        app: 'qits-platform-events',
-        label: 'Events',
-        host: 'events',
-        path: '/events',
-        origin: 'https://events.dev.example.com',
-        position: 1,
-      },
-      {
-        app: 'qits-platform-deployments',
-        label: 'Deployments',
-        host: 'deployments',
-        path: '/platform-deployments',
-        origin: 'https://deployments.dev.example.com',
-        position: 4,
-      },
-    ],
-    'project.detail': [
-      {
-        app: 'qits-workspaces',
-        label: 'Workspaces',
-        host: 'workspaces',
-        path: '/workspaces',
-        origin: 'https://workspaces.dev.example.com',
-        position: 1,
-      },
-    ],
-    'services.details': [
-      {
-        app: 'qits-docs',
-        label: 'Docs',
-        host: 'docs',
-        path: '/docs',
-        origin: 'https://docs.dev.example.com',
-        position: 1,
-      },
-      { app: 'qits-ci', label: 'CI', host: 'ci', path: '/ci', origin: CI_ORIGIN, position: 2 },
-      // Not flipped yet: no host of its own, so the environment origin and its own segment. Its
-      // row is drawn all the same, and leads to its front page rather than to this repository.
-      {
-        app: 'qits-artifacts',
-        label: 'Artifacts',
-        host: null,
-        path: '/artifacts',
-        origin: 'https://dev.example.com',
-        position: 3,
-      },
-      {
-        app: 'qits-workspaces',
-        label: 'Workspaces',
-        host: 'workspaces',
-        path: '/workspaces',
-        origin: 'https://workspaces.dev.example.com',
-        position: 5,
-      },
-    ],
-    'libs.details': [
-      {
-        app: 'qits-docs',
-        label: 'Docs',
-        host: 'docs',
-        path: '/docs',
-        origin: 'https://docs.dev.example.com',
-        position: 1,
-      },
-      { app: 'qits-ci', label: 'CI', host: 'ci', path: '/ci', origin: CI_ORIGIN, position: 2 },
-    ],
-    // A standalone web application — its own server, its own image, its own deployment — as
-    // opposed to a microfrontend a service carries inside its image.
-    'apps.details': [
-      { app: 'qits-ci', label: 'CI', host: 'ci', path: '/ci', origin: CI_ORIGIN, position: 2 },
-      {
-        app: 'qits-workspaces',
-        label: 'Workspaces',
-        host: 'workspaces',
-        path: '/workspaces',
-        origin: 'https://workspaces.dev.example.com',
-        position: 5,
-      },
-    ],
-  },
-};
-
-/** The flat shape an edge without slots answers — one release of overlap, and this is what it looks like. */
+/** A flat list of links, for an application that draws its own. */
 const DEMO_LINKS: readonly QitsNavLink[] = [
   { label: 'Home', href: '/' },
   { label: 'CI', href: '/ci/' },
@@ -246,9 +124,9 @@ function scopeAt(scope: QitsScope): Provider {
   };
 }
 
-// The layout hosts a `<router-outlet />`, which needs a router in scope, and it asks the platform
-// what it contains. `applicationConfig` is where the angular-vite framework takes providers, and
-// the literal sources stand in for the platform without a request being made.
+// The layout hosts a `<router-outlet />`, which needs a router in scope. `applicationConfig` is where
+// the angular-vite framework takes providers, and the literal sources stand in for the platform
+// without a request being made.
 //
 // The breakpoint is CSS, so the way to see both shapes is the viewport toolbar, or simply a
 // narrower browser window — there is no `mobile` input to flip.
@@ -261,7 +139,7 @@ const meta: Meta<QitsMainLayout> = {
     applicationConfig({
       providers: [
         provideRouter([]),
-        provideQitsNavigationTree(DEMO_NAVIGATION),
+        provideQitsPlatformOrigins({ platformDomain: 'dev.example.com' }),
         provideQitsProjectList(DEMO_PROJECTS),
         provideQitsRepositoryList(DEMO_REPOSITORIES, 'r9'),
         scopeAt({}),
@@ -299,10 +177,10 @@ const QUEUED_BUILDS: readonly QitsBuild[] = Array.from({ length: 12 }, (_, index
   createdAt: ago(30 + index),
 }));
 
-/** No project in scope: the groups that are about one have nothing to say, so only SYSTEM shows. */
-export const Default: Story = {};
+/** A flat list of links, the current one matched against the document base. */
+export const Default: Story = { args: { links: DEMO_LINKS } };
 
-export const Branded: Story = { args: { brand: 'qits ci' } };
+export const Branded: Story = { args: { brand: 'qits ci', links: DEMO_LINKS } };
 
 /**
  * A project in scope. The Project node and what belongs to the project come first, then one group
@@ -314,40 +192,20 @@ export const Grouped: Story = {
 };
 
 /**
- * A repository in scope, read from a browser sitting on the ci host. The repository's own row is
- * open and lists what the platform has to say about it, and the entry that *is* this host is the
- * current page — host and path together, because either alone would mark the wrong row.
- *
- * Artifacts is an application the platform has not flipped yet: it has no host of its own, so its
- * row points at its old segment under the environment origin, unscoped, and is never the page.
+ * A repository in scope, read from a browser on the projects host: its row is the page.
  */
 export const RepositoryInScope: Story = {
   name: 'Repository in scope',
   decorators: [
     applicationConfig({
-      providers: [
-        scopeAt({ project: 'qits', group: 'qits-ci', repository: 'qits-ci-service' }),
-        { provide: QITS_BROWSER_ORIGIN, useValue: CI_ORIGIN },
-      ],
+      providers: [scopeAt({ project: 'qits', group: 'qits-ci', repository: 'qits-ci-service' })],
     }),
   ],
 };
 
 /**
- * What an edge that predates slots answers: a flat list of front doors, drawn exactly as it always
- * was. One release of overlap, and then the shape goes away.
- */
-export const LegacyFlat: Story = {
-  name: 'Legacy flat',
-  decorators: [
-    applicationConfig({ providers: [provideRouter([]), provideQitsNavigationLinks(DEMO_LINKS)] }),
-  ],
-};
-
-/**
- * `links` is an explicit override, and a non-empty one suppresses the navigation source entirely.
- * That is how an app renders its own list — a preview, a section it owns — without unwiring the
- * provider it will use in production.
+ * An application's own list — a preview, a section it owns. A non-empty `links` wins over the
+ * project tree.
  */
 export const OwnLinks: Story = {
   name: 'Own links',
@@ -362,30 +220,10 @@ export const OwnLinks: Story = {
 };
 
 /**
- * Nothing has answered yet. The navigation renders no entries and carries `aria-busy`, rather than
- * showing a compiled-in guess that might disagree with what the platform actually routes.
+ * Nothing to draw: no list and no project in scope. One way out — the platform's own root, which
+ * is not a registry entry and so cannot go stale — under a line saying what happened.
  */
-export const Waiting: Story = {
-  decorators: [
-    applicationConfig({
-      providers: [
-        provideRouter([]),
-        // A source that is simply never answered — what the first paint of every SPA looks like.
-        { provide: QITS_NAVIGATION, useValue: { tree: signal(undefined), failed: signal(false) } },
-      ],
-    }),
-  ],
-};
-
-/**
- * The navigation could not be fetched, or came back empty. One way out — the platform's own root,
- * which is not a registry entry and so cannot go stale — under a line saying what happened.
- */
-export const Stranded: Story = {
-  decorators: [
-    applicationConfig({ providers: [provideRouter([]), provideQitsNavigationLinks([])] }),
-  ],
-};
+export const Stranded: Story = {};
 
 /**
  * An application's own sub-menu, under the row that is that application. The layout gives it a
@@ -400,10 +238,7 @@ export const WithSubmenu: Story = {
   decorators: [
     moduleMetadata({ imports: [QitsNavSubmenu] }),
     applicationConfig({
-      providers: [
-        scopeAt({ project: 'qits', group: 'qits-ci', repository: 'qits-ci-service' }),
-        { provide: QITS_BROWSER_ORIGIN, useValue: CI_ORIGIN },
-      ],
+      providers: [scopeAt({ project: 'qits', group: 'qits-ci', repository: 'qits-ci-service' })],
     }),
   ],
   render: (args) => ({

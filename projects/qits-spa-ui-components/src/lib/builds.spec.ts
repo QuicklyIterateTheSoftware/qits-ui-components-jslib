@@ -1,6 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { QITS_EVENT_SOURCE as QITS_SIGN_IN_EVENT_SOURCE } from '@qits/angular';
 
@@ -18,7 +17,7 @@ import {
   type QitsBuildsSource,
   type QitsEventSourceLike,
 } from './builds';
-import { QITS_NAVIGATION, toNavTree, type QitsNavTree } from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 
 describe('toBuilds', () => {
   it('reads the rows qits-ci answers with, in the order it listed them', () => {
@@ -235,6 +234,8 @@ describe('provideQitsBuilds', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        // Same-origin: these specs are about the cadence, not about where qits-ci is.
+        provideQitsPlatformOrigins({ api: () => '', page: () => '' }),
         provideQitsBuilds({
           eventSource:
             options?.stream === false
@@ -540,24 +541,15 @@ describe('provideQitsBuildList', () => {
 });
 
 describe('provideQitsBuilds across origins', () => {
-  const ORIGINS = {
-    slots: {},
-    applications: {
-      'qits-ci': { origin: 'https://ci.qits.example' },
-      'qits-events': { origin: 'https://events.qits.example' },
-    },
-  };
   let streams: FakeStream[];
-  let tree: ReturnType<typeof signal<QitsNavTree | undefined>>;
 
-  function source(): QitsBuildsSource {
+  function source(origins = true): QitsBuildsSource {
     streams = [];
-    tree = signal<QitsNavTree | undefined>(undefined);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: QITS_NAVIGATION, useValue: { tree, failed: signal(false) } },
+        ...(origins ? [provideQitsPlatformOrigins({ platformDomain: 'qits.example' })] : []),
         provideQitsBuilds({
           eventSource: (url: string) => {
             const stream = new FakeStream(url);
@@ -577,20 +569,8 @@ describe('provideQitsBuilds across origins', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('reads, opens and times nothing until the navigation says where qits-ci is', () => {
-    const builds = source();
-    builds.watch(true);
-    TestBed.tick();
-    vi.advanceTimersByTime(60_000);
-
-    http().verify();
-    expect(streams).toHaveLength(0);
-    expect(builds.runs()).toBeUndefined();
-  });
-
   it('reads the listing on qits-ci and opens the stream on qits-events, without the cookie', () => {
     const builds = source();
-    tree.set(toNavTree(ORIGINS));
     TestBed.tick();
 
     const request = http().expectOne(`https://ci.qits.example${QITS_BUILDS_URL}`);
@@ -602,13 +582,8 @@ describe('provideQitsBuilds across origins', () => {
     ]);
   });
 
-  it('keeps the same-origin paths where the navigation names no origin', () => {
-    source();
-    tree.set(toNavTree({ slots: {} }));
-    TestBed.tick();
-
-    http().expectOne(QITS_BUILDS_URL).flush({ runs: [] });
-    expect(streams.map((stream) => stream.url)).toEqual([QITS_BUILDS_STREAM_URL]);
+  it('fails at startup without the platform origins', () => {
+    expect(() => source(false)).toThrow(/provideQitsPlatformOrigins/);
   });
 });
 

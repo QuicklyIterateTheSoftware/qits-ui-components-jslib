@@ -5,7 +5,7 @@
  */
 import type { EnvironmentProviders, Provider } from '@angular/core';
 
-import { provideQitsNavigationTree } from '../navigation';
+import { provideQitsPlatformOrigins } from '../platform-origins';
 import { provideQitsProjectList } from '../projects';
 import type { QitsReportContext } from '../reports';
 import { provideQitsRepositoryList } from '../repositories';
@@ -111,16 +111,13 @@ function fakeFiles(answer: QitsSourceFile): Pick<QitsSourceFiles, 'read'> {
 }
 
 /**
- * The chrome a page hosting the report already has — the navigation, the projects, the
+ * The chrome a page hosting the report already has — the platform origins, the projects, the
  * repositories — plus the standard insights and a git host answering every read with `answer`.
  */
 export function storyPlatform(answer: QitsSourceFile): (Provider | EnvironmentProviders)[] {
   return [
     provideQitsStandardFailureInsights(),
-    provideQitsNavigationTree({
-      slots: {},
-      applications: { 'qits-githost': { origin: 'https://githost.dev.example.com' } },
-    }),
+    provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' }),
     provideQitsProjectList([{ id: 'p-qits', slug: 'qits', name: 'QITS' }]),
     provideQitsRepositoryList([
       { id: 'repo-ci', name: 'qits-ci-service', component: 'qits-ci', category: 'services' },

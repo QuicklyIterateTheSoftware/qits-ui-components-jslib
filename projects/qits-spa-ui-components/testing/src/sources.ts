@@ -16,7 +16,6 @@ import type { UiComponentsFeature } from './blocks';
 export const UI_COMPONENTS_CALLING_SYMBOLS: Readonly<
   Record<string, readonly UiComponentsFeature[]>
 > = {
-  provideQitsNavigation: ['NAVIGATION'],
   provideQitsProjects: ['PROJECTS', 'REPOSITORIES'],
   provideQitsRepositories: ['REPOSITORIES'],
   QitsProjectRepositoryLookup: ['REPOSITORIES'],

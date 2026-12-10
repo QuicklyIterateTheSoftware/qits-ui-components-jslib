@@ -1,7 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  Injector,
+  input,
+  signal,
+} from '@angular/core';
 
-import { QITS_GITHOST_HOST, QitsAppLinks } from './app-links';
+import { QitsAppLinks } from './app-links';
 import { QitsBadge, type QitsBadgeTone } from './badge';
 import { contractChanges, qitsInteractionKey, qitsPactPair, qitsPairKey } from './contracts-diff';
 import {
@@ -402,7 +410,11 @@ export class QitsContractsReport {
   /** The run; `commitSha` is the fold a pact's source is linked at. */
   readonly context = input<QitsReportContext | null>(null);
 
-  private readonly links = inject(QitsAppLinks);
+  /** Asked for only when a link is drawn: the rest of the view needs no platform origins. */
+  private readonly injector = inject(Injector);
+  private get links(): QitsAppLinks {
+    return this.injector.get(QitsAppLinks);
+  }
   private readonly scope = inject(QITS_SCOPE, { optional: true });
 
   protected roleLabel(role: QitsContractRole): string {
@@ -518,15 +530,11 @@ export class QitsContractsReport {
     const scope = this.scope?.scope();
     if (!sha || !scope?.project || !scope.group || !scope.repository) return undefined;
     const path = encodeURIComponent(source).replace(/%2F/g, '/');
-    return this.links.href(
-      this.links.appAt(QITS_GITHOST_HOST),
-      `branches/${encodeURIComponent(sha)}?path=${path}`,
-      {
-        project: scope.project,
-        group: scope.group,
-        repository: scope.repository,
-      },
-    );
+    return this.links.href('githost', `branches/${encodeURIComponent(sha)}?path=${path}`, {
+      project: scope.project,
+      group: scope.group,
+      repository: scope.repository,
+    });
   }
 }
 

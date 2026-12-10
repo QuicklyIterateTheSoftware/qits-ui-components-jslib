@@ -18,7 +18,7 @@
  * really does, never from a declaration:
  *
  * - it boots the consumer's own `appConfig` providers and counts a feature when its token resolves
- *   (`QITS_NAVIGATION`, `QITS_PROJECTS`, `QITS_BUILDS`, the code-preview failure insight and the
+ *   (`QITS_PROJECTS`, `QITS_BUILDS`, the code-preview failure insight and the
  *   screenshots report kind);
  * - a client the library provides in root counts when the consumer's sources use it
  *   (`<qits-run-reports`, `QitsReportsClient`, `QitsSourceFiles`, …);
@@ -42,7 +42,6 @@ import {
   QITS_BUILDS,
   QITS_EVENT_SOURCE,
   QITS_FAILURE_INSIGHTS,
-  QITS_NAVIGATION,
   QITS_PROJECTS,
   QITS_REPORT_KINDS,
   QITS_REPOSITORIES,
@@ -203,7 +202,6 @@ export function uiComponentsFeatures(
     ],
   });
   try {
-    if (TestBed.inject(QITS_NAVIGATION, null)) found.add('NAVIGATION');
     if (TestBed.inject(QITS_PROJECTS, null)) found.add('PROJECTS').add('REPOSITORIES');
     if (TestBed.inject(QITS_REPOSITORIES, null)) found.add('REPOSITORIES');
     if (TestBed.inject(QITS_BUILDS, null)) found.add('ACTIVE_RUNS');

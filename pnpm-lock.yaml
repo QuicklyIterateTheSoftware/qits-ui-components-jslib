@@ -62,9 +62,6 @@ importers:
       '@qits/ci-golden-masters':
         specifier: 2026.1207.230502
         version: 2026.1207.230502
-      '@qits/edge-golden-masters':
-        specifier: 2026.1207.2839
-        version: 2026.1207.2839
       '@qits/githost-golden-masters':
         specifier: 2026.1209.223215
         version: 2026.1209.223215
@@ -2115,9 +2112,6 @@ packages:
 
   '@qits/ci-golden-masters@2026.1207.230502':
     resolution: {integrity: sha512-OkgqMcFHg07RoymhS38XuRTp2A6/8kXAteDwZgh/qKOVda8HLqConH+hE3OotQa2jz6xrZk7uUEe8UU7HRvfbQ==}
-
-  '@qits/edge-golden-masters@2026.1207.2839':
-    resolution: {integrity: sha512-O2AJMVY4LIcMj/ICzIxMF+ZF8iMpzdcudUbqHSSavoG9sg8fVilJL/lIK0jN9oZo9vMACxvNljXGHJ9T/VBATg==}
 
   '@qits/githost-golden-masters@2026.1209.223215':
     resolution: {integrity: sha512-AoaRAWHrchfVR+g/QE6i3r44EPCDTMI2SAGOFdjgNlSdnQph5D1y2wbP+pUZDTvUaF6Rzk7St/aNwhFmyTEjUA==}
@@ -7631,8 +7625,6 @@ snapshots:
       - zone.js
 
   '@qits/ci-golden-masters@2026.1207.230502': {}
-
-  '@qits/edge-golden-masters@2026.1207.2839': {}
 
   '@qits/githost-golden-masters@2026.1209.223215': {}
 

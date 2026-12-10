@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { exit, outcomes } from '@qits/angular';
 
 import { qitsCommitMessageRuns, QitsCommitMessage } from './commit-message';
-import { QITS_NAVIGATION, toNavTree } from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 import { provideQitsWorkBriefs, type QitsWorkBrief, type QitsWorkBriefSource } from './work-briefs';
 import {
   QITS_WORK_LINK,
@@ -137,7 +137,11 @@ describe('QitsCommitMessage', () => {
   ): Promise<void> {
     source = vi.fn<QitsWorkBriefSource>(answer);
     TestBed.configureTestingModule({
-      providers: [provideQitsWorkBriefs(source), ...(providers as never[])],
+      providers: [
+        provideQitsWorkBriefs(source),
+        provideQitsPlatformOrigins({ platformDomain: 'qits.example' }),
+        ...(providers as never[]),
+      ],
     });
     fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
@@ -389,41 +393,17 @@ describe('QitsCommitMessage', () => {
   describe('the link', () => {
     const href = () => panel().querySelector('a')?.getAttribute('href');
 
-    it("goes to the landing app's work page, from the navigation", async () => {
-      await render([
-        {
-          provide: QITS_NAVIGATION,
-          useValue: {
-            tree: signal(
-              toNavTree({
-                origin: 'https://env.example',
-                slots: {},
-                applications: { 'qits-landing': { origin: 'https://qits.example' } },
-              }),
-            ),
-            failed: signal(false),
-          },
-        },
-      ]);
+    it("goes to the landing app's work page, from the platform origins", async () => {
+      await render();
       expect(href()).toBe('https://qits.example/projects/qits/work/detail/qits-1897');
+      expect(panel().querySelector('a')?.hasAttribute('data-qits-outcome')).toBe(false);
     });
 
-    it('falls back to the environment origin, then to a relative path', async () => {
-      await render([
-        {
-          provide: QITS_NAVIGATION,
-          useValue: {
-            tree: signal(toNavTree({ origin: 'https://env.example/', slots: {} })),
-            failed: signal(false),
-          },
-        },
-      ]);
-      expect(href()).toBe('https://env.example/projects/qits/work/detail/qits-1897');
-      TestBed.resetTestingModule();
-
-      await render();
-      expect(href()).toBe('/projects/qits/work/detail/qits-1897');
-      expect(panel().querySelector('a')?.hasAttribute('data-qits-outcome')).toBe(false);
+    it('fails without the platform origins where the application gives no link of its own', () => {
+      TestBed.configureTestingModule({ providers: [provideQitsWorkBriefs(async () => [])] });
+      expect(() => TestBed.createComponent(Host).detectChanges()).toThrow(
+        /provideQitsPlatformOrigins/,
+      );
     });
 
     it('is an exit the application declares, and a plain click on it navigates', async () => {

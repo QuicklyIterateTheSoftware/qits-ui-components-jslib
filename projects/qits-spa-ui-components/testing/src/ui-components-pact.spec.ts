@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import {
   provideQitsBuilds,
-  provideQitsNavigation,
+  provideQitsPlatformOrigins,
   provideQitsProjects,
   provideQitsStandardReportKinds,
 } from '@qits/ui-components';
@@ -30,6 +30,8 @@ const via = {
   artifact: UI_COMPONENTS_ARTIFACT,
   version: '1.0.0',
 };
+
+const ORIGINS = provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' });
 
 let root: string;
 const at = (path: string) => relative(process.cwd(), join(root, path));
@@ -64,18 +66,16 @@ afterEach(() => {
 
 describe('uiComponentsFeatures', () => {
   it('counts what a config resolves', () => {
-    expect(uiComponentsFeatures([provideHttpClient(withFetch()), provideQitsNavigation()])).toEqual(
-      ['NAVIGATION'],
-    );
+    expect(uiComponentsFeatures([provideHttpClient(withFetch()), ORIGINS])).toEqual([]);
     expect(
       uiComponentsFeatures([
         provideHttpClient(withFetch()),
-        provideQitsNavigation(),
+        ORIGINS,
         provideQitsProjects(),
         provideQitsBuilds(),
         provideQitsStandardReportKinds(),
       ]),
-    ).toEqual(['NAVIGATION', 'PROJECTS', 'REPOSITORIES', 'ACTIVE_RUNS', 'SOURCE_FILE', 'RAW_FILE']);
+    ).toEqual(['PROJECTS', 'REPOSITORIES', 'ACTIVE_RUNS', 'SOURCE_FILE', 'RAW_FILE']);
   });
 
   it('counts a root-provided client where the sources use it, and a registration only where it resolves', () => {
@@ -88,34 +88,27 @@ describe('uiComponentsFeatures', () => {
 
 describe('runUiComponentsPact', () => {
   it('writes one pact per provider the consumer calls, and passes once committed', async () => {
-    source('app.config.ts', 'export const c = [provideQitsNavigation(), provideQitsProjects()];');
-    const providers = [
-      provideHttpClient(withFetch()),
-      provideQitsNavigation(),
-      provideQitsProjects(),
-    ];
+    source('app.config.ts', 'export const c = [provideQitsProjects()];');
+    const providers = [provideHttpClient(withFetch()), ORIGINS, provideQitsProjects()];
 
     await expect(run('qits-demo-frontend', providers)).rejects.toThrow(/does not exist/);
 
     process.env[SWITCH] = 'true';
     const result = await run('qits-demo-frontend', providers);
-    expect(result.features).toEqual(['NAVIGATION', 'PROJECTS', 'REPOSITORIES']);
-    expect(Object.keys(result.files).sort()).toEqual([
-      'qits-edge-service',
-      'qits-projects-service',
-    ]);
+    expect(result.features).toEqual(['PROJECTS', 'REPOSITORIES']);
+    expect(Object.keys(result.files)).toEqual(['qits-projects-service']);
 
-    const edge = committed('qits-demo-frontend', 'qits-edge-service');
-    expect(edge.consumer.name).toBe('qits-demo-frontend');
-    expect(edge.provider.name).toBe('qits-edge-service');
-    expect(edge.interactions.map((i: { description: string }) => i.description)).toEqual([
-      'show-main-navigation: getMainNavigation',
-    ]);
-    expect(edge.interactions[0].comments.references['qits-via']).toEqual(via);
-    expect(edge.interactions[0].comments.references['qits-trigger']).toEqual({
+    const projects = committed('qits-demo-frontend', 'qits-projects-service');
+    expect(projects.consumer.name).toBe('qits-demo-frontend');
+    expect(projects.provider.name).toBe('qits-projects-service');
+    const picker = projects.interactions.find(
+      (i: { description: string }) => i.description === 'show-project-picker: listProjects',
+    );
+    expect(picker.comments.references['qits-via']).toEqual(via);
+    expect(picker.comments.references['qits-trigger']).toEqual({
       kind: 'ui',
       app: 'qits-demo-frontend',
-      interaction: 'show-main-navigation',
+      interaction: 'show-project-picker',
     });
     expect(committed('qits-demo-frontend', 'qits-projects-service').interactions).toHaveLength(2);
 
@@ -124,8 +117,8 @@ describe('runUiComponentsPact', () => {
   });
 
   it('refuses a committed pact for a provider the consumer no longer calls', async () => {
-    source('app.config.ts', 'export const c = [provideQitsNavigation()];');
-    const providers = [provideHttpClient(withFetch()), provideQitsNavigation()];
+    source('app.config.ts', 'export const c = [provideQitsProjects()];');
+    const providers = [provideHttpClient(withFetch()), ORIGINS, provideQitsProjects()];
     process.env[SWITCH] = 'true';
     await run('qits-demo-frontend', providers);
     const stale = join(
@@ -152,7 +145,7 @@ describe('runUiComponentsPact', () => {
     );
     process.env[SWITCH] = 'true';
     await expect(
-      run('qits-demo-frontend', [provideHttpClient(withFetch()), provideQitsNavigation()]),
+      run('qits-demo-frontend', [provideHttpClient(withFetch()), ORIGINS]),
     ).rejects.toThrow(
       /app\.routes\.ts uses provideQitsBuilds, but no pact holds ACTIVE_RUNS \(qits-ci-service listActiveRuns\)/,
     );

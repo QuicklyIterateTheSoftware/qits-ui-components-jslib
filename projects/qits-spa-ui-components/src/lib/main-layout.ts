@@ -7,26 +7,22 @@ import {
   DOCUMENT,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
-import { QitsAppLinks, QITS_BROWSER_ORIGIN } from './app-links';
+import { QitsAppLinks } from './app-links';
 import { QitsBadge } from './badge';
 import { buildConfigName, QITS_BUILDS, QITS_BUILD_RUNNING, type QitsBuild } from './builds';
 import { formatElapsed, instantMs } from './duration';
 import { QitsNavSubmenuSlot } from './nav-submenu';
-import {
-  QITS_NAVIGATION,
-  type QitsNavEntry,
-  type QitsNavLink,
-  type QitsNavSlot,
-} from './navigation';
 import { QitsPicker, type QitsPickerOption } from './picker';
+import { QITS_PLATFORM_ORIGINS } from './platform-origins';
 import { QITS_PROJECTS } from './projects';
 import { QITS_REPOSITORIES, type QitsRepository } from './repositories';
-import { QITS_CATEGORIES, QITS_SCOPE, scopeGroup, scopePath, type QitsScope } from './scope';
+import { QITS_CATEGORIES, QITS_SCOPE, scopeGroup, type QitsScope } from './scope';
 import { QitsStepProgress, type QitsStepProgressStep } from './step-progress';
 import { QITS_THEME_DEFAULTS } from './theme-defaults';
 
@@ -36,24 +32,10 @@ function toDirectoryPath(href: string): string {
   return pathname.endsWith('/') ? pathname : `${pathname}/`;
 }
 
-/** The host part of an origin, port included — or `undefined` for something that is not one. */
-function hostOf(origin: string | undefined): string | undefined {
-  if (!origin) return undefined;
-  try {
-    return new URL(origin).host;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * An address on the projects host: its origin, the scope path, then `path`. With no origin known
- * the path stands alone, which is right on the projects host itself and the best that can be said
- * anywhere else.
- */
-function link(origin: string | undefined, scope: QitsScope, path: string): string {
-  const tail = `${scopePath(scope)}${path.replace(/^\/+/, '')}`;
-  return origin ? `${origin.replace(/\/+$/, '')}${tail}` : tail;
+/** One link of the flat sidebar: what it reads and where it goes. */
+export interface QitsNavLink {
+  readonly label: string;
+  readonly href: string;
 }
 
 /**
@@ -144,22 +126,17 @@ interface QitsNavRow {
  * below it a burger in the top bar reveals it. Only the burger is state, which is why resizing a
  * window never has to be observed and the component renders the same on a server as in a browser.
  *
- * **The sidebar is a tree of what is in scope, not a list of applications.** Every service is its
- * own host and every SPA shares one URL grammar — `/<project>/<component>/<repository>/…`, and the
- * archetype category in that middle segment for a repository the platform gives no component — so
- * the chrome can name the project, its repositories by group, and under the repository on screen the
- * applications that have something to say about it. Which applications those are is the platform's
- * knowledge, asked for through `QITS_NAVIGATION`; which repositories exist is qits-projects', asked
- * for through `QITS_REPOSITORIES`; what is in scope is the address's, read through `QITS_SCOPE`.
- * Nothing of the three is compiled in, because a list compiled into this package is a second source
- * of truth for the platform's own topology and it will lag the first one.
+ * **The sidebar is either a flat list or a tree of what is in scope.** A non-empty `links` input
+ * is drawn as given. Without it, the sidebar is the project in scope and its repositories by
+ * group: every SPA shares one URL grammar — `/<project>/<component>/<repository>/…`, and the
+ * archetype category in that middle segment for a repository the platform gives no component.
+ * Which repositories exist is qits-projects' answer, asked for through `QITS_REPOSITORIES`; what is
+ * in scope is the address's, read through `QITS_SCOPE`; where qits-projects answers is the platform
+ * origins (`provideQitsPlatformOrigins`). Nothing of the three is compiled in.
  *
  * The links leave the SPA on purpose. Each destination is its own Angular application on its own
  * host, so they are plain `<a href>` full-document navigations — `routerLink` would look right and
  * go nowhere.
- *
- * An edge that predates slots answers the flat `{links}` shape, and the sidebar then draws exactly
- * the list it always drew. That is the one release the two shapes overlap for.
  *
  * Under the row that is this page, an app can hang a sub-menu of its own —
  * `<ng-template qitsNavSubmenu>` in the shell, see {@link QitsNavSubmenu}. The layout gives it a
@@ -187,70 +164,15 @@ interface QitsNavRow {
  * that cannot be reached is a hollow bolt and one quiet line inside the panel, rather than anything
  * the layout notices.
  *
- * ## How a link gets into the sidebar — and how to add or move one
+ * ## How a row gets into the sidebar
  *
- * Nothing in this package names an application. A row appears here because a deployed service
- * said where it belongs, and the chain is:
- *
- * 1. **The service declares its placements** in `.config/qits/deployments.yml`:
- *    `navigation-entries: services.details.CI:2, libs.details.CI:2, ...` — a comma list of
- *    `<slot>.<Label>:<position>`, at most one entry per slot. Slots are a closed vocabulary:
- *    `services.details` `daemons.details` `libs.details` `apps.details` `frontends.details`
- *    `cli.details` `images.details` (children of every repository of that category), `project.detail`
- *    (children of the Project row), `platform` (the PLATFORM group, project scoped) and
- *    `system` (the SYSTEM group, global). Its host label is `host:` or, by default, the
- *    application name minus `qits-platform-`/`qits-` (`qits-ci` → `ci`). The old
- *    `navigation: Label:pos` still parses and means `system`.
- *    The file travels with the commit: nothing reads it until that commit is built and deployed.
- * 2. **A release carries it to the platform.** The release door (qits-workspaces) pushes the
- *    release commit onto `main` and the deploy branch (`environment/<env>`); qits-githost
- *    announces the push (`SCMPublishCommit`); qits-ci runs the repository's
- *    `.config/qits/ci-post-receive.yml` at that sha and, when the build is green, publishes
- *    `BuildSuccessful` on the event bus.
- * 3. **qits-platform-deployments deploys it and announces the placements.** A durable consumer
- *    of `BuildSuccessful` reads `.config/qits/deployments.yml` FROM THE GIT HOST AT THE BUILT
- *    SHA (`SpecSource`/`DeploymentSpecParser`), starts the container, waits for its health
- *    gate, and only then publishes `DeploymentActive` — routes (`endpoints`), `browserHost`
- *    and `navigation` (slot, label, position). An unknown key in the file fails the deployment,
- *    which is why the parser release precedes any file that uses a new key.
- * 4. **qits-platform-edge projects it.** A durable consumer of `DeploymentActive` (replayed
- *    from the epoch at every edge boot) keeps the newest frame per (environment, application)
- *    in `edge_deployment_snapshot` / `edge_endpoint` / `edge_navigation_entry`; `GET
- *    /main-navigation`, answered by the edge itself on every host, renders that projection:
- *    `slots` keyed by slot name, each entry `{app, label, host, path, origin, position}`, sorted
- *    by position then label; `origin` is `https://<host>.<apex>` (the env label is optional for
- *    the default environment), or the environment origin with `host: null` for a service that
- *    has not flipped yet (`NavigationRoute`/`EdgeRoutes`/`DeploymentActiveSubscriber`). A
- *    service that stops being deployed drops out with its next `DeploymentActive`-less state —
- *    the projection replaces, never merges.
- * 5. **This package reads it** through `QITS_NAVIGATION` (`navigation.ts`, `toNavTree`) and the
- *    address through `QITS_SCOPE` (`scope.ts`: `/<project>/<group>/<repository>/...`), and
- *    the scoped project's repositories through `QITS_REPOSITORIES` (`repositories.ts`, which
- *    carries each row's component and maps its archetype to a category).
- * 6. **`sidebar()` below turns the three into rows**: Project (+ "Project setup", + the
- *    `project.detail` entries) → one heading per component with a row per repository, the
- *    `<category>.details` entries of the repository's own archetype under the repository in
- *    scope → PLATFORM (`platform`) → SYSTEM (`system`). Hrefs come from
- *    `QitsAppLinks.href(app, path, scope)` = `origin + scopePath(scope) + path`; `current` from
- *    `QitsAppLinks.isCurrent`.
- *
- * So, to change the sidebar:
- * - **Add an application or move its entry**: edit that service's `navigation-entries` and
- *   release it. No change here.
- * - **Reorder within a group**: change the `:position` numbers (compared within one slot only).
- * - **Show an app under repositories of another category**: add that category's slot entry.
- * - **A new slot or group** (a new heading, a new nesting level): extend the vocabulary in the
- *   deployer's parser AND the edge's `EdgeRoutes.SLOTS`, then `QITS_NAV_SLOTS` in
- *   `navigation.ts` and the row builder in `sidebar()` here — and release deployer, edge and
- *   this library in that order.
- * - **A new sidebar group**: it is a component, so it appears the moment qits-projects records one
- *   on a repository row — nothing to release here. The seven archetype categories are the legacy
- *   grouping and a closed set: changing them means `RepositoryArchetype` in qits-projects and
- *   `QITS_CATEGORIES` in `scope.ts` (also used by every SPA's route guard).
- * - **Rows the platform does not announce** (Project, Project setup, the headings) are the
- *   only compiled-in rows and live in `sidebar()`.
- * - **Which row a sub-menu hangs under** is the current row; an app's own sub-menu is
- *   `<ng-template qitsNavSubmenu>` in its shell, never a navigation entry.
+ * `sidebar()` below builds the rows: Project and "Project setup" for the project in scope, then
+ * one heading per component (or archetype category) with a row per repository. Their hrefs are on
+ * qits-projects' page origin (`QitsAppLinks.href('projects', path, scope)`). A new sidebar group
+ * is a component, so it appears the moment qits-projects records one on a repository row — nothing
+ * to release here. The seven archetype categories are the legacy grouping and a closed set:
+ * changing them means `RepositoryArchetype` in qits-projects and `QITS_CATEGORIES` in `scope.ts`.
+ * An application's own sub-menu is `<ng-template qitsNavSubmenu>` in its shell.
  */
 @Component({
   selector: 'qits-main-layout',
@@ -398,7 +320,6 @@ interface QitsNavRow {
         class="qits-layout-nav"
         [class.qits-layout-nav-open]="navOpen()"
         [attr.aria-label]="brand() + ' navigation'"
-        [attr.aria-busy]="pending() ? 'true' : null"
       >
         <ul class="qits-layout-links">
           @for (row of rows(); track row.key) {
@@ -888,28 +809,29 @@ export class QitsMainLayout {
   /** What the bar calls this platform. */
   readonly brand = input<string>('qits');
   /**
-   * An explicit override of the platform navigation, in the **flat** shape. Left empty — the
-   * default — the layout asks `QITS_NAVIGATION` instead. A **non-empty** list wins outright and the
-   * source is not consulted at all, which is what lets a story, a spec or an `ng serve` with no
-   * platform in front of it render the real chrome with no provider anywhere.
+   * The sidebar as a **flat** list. A **non-empty** list wins outright over the project tree, which
+   * is what lets a story, a spec or an `ng serve` with no platform in front of it render the real
+   * chrome with no provider anywhere.
    */
   readonly links = input<readonly QitsNavLink[]>([]);
 
   private readonly doc = inject(DOCUMENT);
-  private readonly appLinks = inject(QitsAppLinks);
-  private readonly browserOrigin = inject(QITS_BROWSER_ORIGIN);
   /**
-   * Optional on purpose. An app that forgets the provider lands in the stranded state below — one
-   * way out, and a line saying so — rather than failing to bootstrap at all with NG0201.
+   * Asked for only where a row needs an address on another application: a layout drawing a flat
+   * list needs no platform origins, and one drawing the project tree fails without them.
    */
-  private readonly source = inject(QITS_NAVIGATION, { optional: true });
+  private readonly injector = inject(Injector);
+  private readonly origins = inject(QITS_PLATFORM_ORIGINS, { optional: true });
+  private get appLinks(): QitsAppLinks {
+    return this.injector.get(QitsAppLinks);
+  }
 
   /** What an application hung under its own row, if anything. */
   protected readonly submenu = inject(QitsNavSubmenuSlot).template;
 
   /**
-   * The three reads the chrome does, all optional, and all absent is the state every SPA was in
-   * before any of this: a flat list of doors and a wordmark.
+   * The three reads the chrome does, all optional, and all absent is the plainest chrome: a flat
+   * list of links and a wordmark.
    *
    * They are separate because they answer different questions from different places: the *list of
    * projects* is the platform's, *which one is open* is the address's, and *what is inside it* is
@@ -953,44 +875,8 @@ export class QitsMainLayout {
 
   protected readonly navOpen = signal(false);
 
-  /**
-   * What the platform answered, or `undefined` for "nobody has answered yet".
-   *
-   * There is deliberately **no compiled-in fallback**. Shipping the platform's front doors here as
-   * a safety net would put back the exact defect this replaced *and hide it*: the chrome would
-   * sometimes show what the platform routes and sometimes a guess frozen at release time, with
-   * nothing on screen telling the two apart.
-   */
-  private readonly tree = computed(() => {
-    const own = this.links();
-    // `own?.length`, not `own.length`: `withComponentInputBinding()` writes `undefined` into a route
-    // component's inputs for every route parameter it cannot supply, and it has wiped this one
-    // before. An input with a default is not a guarantee of a value.
-    if (own?.length)
-      return { entries: [], environmentOrigin: undefined, projectOrigin: undefined, legacy: own };
-    // No provider at all is not "waiting" — nothing is coming. Strand it rather than spin forever.
-    return this.source
-      ? this.source.tree()
-      : { entries: [], environmentOrigin: undefined, projectOrigin: undefined, legacy: [] };
-  });
-
-  /** Nothing has answered yet: render nothing and say so on the `<nav>`. */
-  protected readonly pending = computed(() => this.tree() === undefined);
-
-  /** Answered, and there is nothing to draw — an empty platform, or a request that failed. */
-  protected readonly stranded = computed(() => !this.pending() && this.rows().length === 0);
-
-  /** Where qits-projects is served: by name, or by the host it is known to answer on. */
-  private readonly projectsOrigin = computed(
-    () =>
-      this.appLinks.origin('qits-projects') ??
-      this.tree()?.entries.find((entry) => entry.host === 'projects')?.origin,
-  );
-
-  private readonly onProjectsHost = computed(() => {
-    const host = hostOf(this.projectsOrigin());
-    return host !== undefined && host === hostOf(this.browserOrigin);
-  });
+  /** Nothing to draw: no flat list, and no project in scope. */
+  protected readonly stranded = computed(() => this.rows().length === 0);
 
   /** What the address says is on screen. Empty where an app provided no scope at all. */
   private readonly scope = computed<QitsScope>(() => this.scopeSource?.scope() ?? {});
@@ -1004,9 +890,12 @@ export class QitsMainLayout {
    * the sub-menu would have two places to go.
    */
   protected readonly rows = computed<readonly QitsNavRow[]>(() => {
-    const legacy = this.tree()?.legacy;
-    if (legacy) {
-      return legacy.map((link) => ({
+    const own = this.links();
+    // `own?.length`, not `own.length`: `withComponentInputBinding()` writes `undefined` into a route
+    // component's inputs for every route parameter it cannot supply, and it has wiped this one
+    // before. An input with a default is not a guarantee of a value.
+    if (own?.length) {
+      return own.map((link) => ({
         kind: 'link' as const,
         key: link.href,
         label: link.label,
@@ -1166,7 +1055,9 @@ export class QitsMainLayout {
         status: run.status,
         config: buildConfigName(run.configPath),
         running,
-        href: this.appLinks.href('qits-ci', `runs/${run.id}`, scope),
+        // A literal list (a story, a spec) on a page with no platform origins draws the row as text;
+        // the real read, `provideQitsBuilds()`, does not start without them.
+        href: this.origins ? this.appLinks.href('ci', `runs/${run.id}`, scope) : undefined,
         // The track's own arithmetic, and its own clock, live in QitsStepProgress. What is decided
         // here is only which real instant belongs to which predicted step.
         steps: toProgressSteps(run),
@@ -1251,24 +1142,22 @@ export class QitsMainLayout {
     if ((event.target as Element | null)?.closest('a')) this.closeNav();
   }
 
-  /** The nested sidebar: the project, its repositories by group, then the platform-wide groups. */
+  /** The nested sidebar: the project in scope and its repositories by group. */
   private treeRows(): QitsNavRow[] {
     const scope = this.scope();
     const project = scope.project;
-    const rows: QitsNavRow[] = [];
-    if (project) {
-      rows.push(...this.projectRows(project, scope));
-      rows.push(...this.repositoryRows(project, scope));
-      rows.push(...this.group('PLATFORM', 'platform', { project }));
-    }
-    rows.push(...this.group('SYSTEM', 'system', {}));
-    return rows;
+    if (!project) return [];
+    return [...this.projectRows(project, scope), ...this.repositoryRows(project, scope)];
+  }
+
+  /** Whether this SPA is qits-projects itself: only there is a projects row the page on screen. */
+  private onProjectsHost(): boolean {
+    return this.appLinks.isOn('projects');
   }
 
   /** The Project node and what belongs to the project rather than to one of its repositories. */
   private projectRows(project: string, scope: QitsScope): QitsNavRow[] {
-    const origin = this.projectsOrigin();
-    const setup = link(origin, { project }, 'project-setup');
+    const setup = this.appLinks.href('projects', 'project-setup', { project });
     const children: QitsNavRow[] = [
       {
         kind: 'link',
@@ -1280,14 +1169,13 @@ export class QitsMainLayout {
           this.appLinks.currentPath().startsWith(`/${project}/project-setup`),
         child: true,
       },
-      ...this.entryRows('project.detail', { project }, 'project.detail'),
     ];
     return [
       {
         kind: 'link',
         key: 'project',
         label: 'Project',
-        href: link(origin, { project }, ''),
+        href: this.appLinks.href('projects', '', { project }),
         // The project itself, unless something inside it is the page — the deepest row wins.
         current:
           this.onProjectsHost() && !scopeGroup(scope) && !children.some((child) => child.current),
@@ -1297,15 +1185,11 @@ export class QitsMainLayout {
   }
 
   /**
-   * One group per **component** that has repositories, and under the repository in scope the
-   * applications that have something to say about it.
+   * One group per **component** that has repositories, a row per repository.
    *
    * A repository the platform gives no component draws under its archetype category instead, so a
    * platform whose wrapper is not reorganised yet renders exactly the seven groups it always did, a
    * reorganised one renders components alone, and a half-migrated one renders both.
-   *
-   * The children hang off the repository in scope alone. A tree that opened every repository would
-   * be as long as the project is big, and it would say nothing about where the reader is.
    */
   private repositoryRows(project: string, scope: QitsScope): QitsNavRow[] {
     if (!this.repositories) return [];
@@ -1316,7 +1200,6 @@ export class QitsMainLayout {
       return [{ kind: 'alert', key: 'repositories-failed', label: 'Could not load repositories.' }];
     }
     const addressed = scopeGroup(scope);
-    const origin = this.projectsOrigin();
     const rows: QitsNavRow[] = [];
     for (const group of repositoryGroups(this.repositories.repositories() ?? [])) {
       rows.push({ kind: 'heading', key: `heading:${group.key}`, label: group.label });
@@ -1327,92 +1210,16 @@ export class QitsMainLayout {
           scope.repository === repository.name &&
           (addressed === group.key || addressed === repository.category);
         const inScope: QitsScope = { project, group: group.key, repository: repository.name };
-        // The children are the entries of the repository's ARCHETYPE — the slot vocabulary is about
-        // which kinds of repository an application has something to say about, which is a different
-        // question from which component it belongs to.
-        // `scoped: false` — an application with no host has no address for this repository, so its
-        // row leads to its front page and says nothing about where the reader is.
-        const children =
-          open && repository.category
-            ? this.entryRows(
-                `${repository.category}.details`,
-                inScope,
-                `${repository.category}.details`,
-                true,
-                false,
-              )
-            : [];
         rows.push({
           kind: 'link',
           key: `repository:${group.key}/${repository.name}`,
           label: repository.name,
-          href: link(origin, inScope, ''),
-          current: open && this.onProjectsHost() && !children.some((child) => child.current),
+          href: this.appLinks.href('projects', '', inScope),
+          current: open && this.onProjectsHost(),
         });
-        rows.push(...children);
       }
     }
     return rows;
-  }
-
-  /** A heading and the entries of one slot, or nothing at all where the slot is empty. */
-  private group(heading: string, slot: QitsNavSlot, scope: QitsScope): QitsNavRow[] {
-    const rows = this.entryRows(slot, scope, slot, false);
-    return rows.length === 0
-      ? []
-      : [{ kind: 'heading', key: `heading:${slot}`, label: heading }, ...rows];
-  }
-
-  /**
-   * The entries of one slot as rows.
-   *
-   * An application the platform serves on **no host of its own** is drawn all the same, at its own
-   * segment under the environment origin — `QitsAppLinks.href` drops the scope for it, because such
-   * an application has no scoped address. `scoped` is how the caller says that dropping the scope
-   * would be a lie rather than a fallback: under a repository, an unscoped link goes to the
-   * application's front page, so it is drawn but never marked as the repository on screen.
-   *
-   * <p><b>One application may hold several entries in one slot</b> — a second row for a second view
-   * of itself, `Workspaces` and `Editor` under the Project node, differing by their subpath. So a
-   * row is named by its label as well as its application: the platform files an entry under slot
-   * and label, and two rows sharing a key would be one key for `@for … track` (NG0955) and one
-   * place for the sub-menu to hang.
-   *
-   * <p>And the <b>most specific view wins</b> within the slot. `isCurrent` asks whether the reader
-   * is *inside* an entry's view, which is a prefix test, so on `/qits/editor` the subpath-less row
-   * answers yes alongside the `editor` one. The longest matching subpath is the page, and it is
-   * settled here because `firstCurrentOnly` knows only the order the rows are drawn in — which is
-   * position order, and would hand the page to whichever of the two the platform put first.
-   */
-  private entryRows(
-    slot: QitsNavSlot,
-    scope: QitsScope,
-    keyPrefix: string,
-    child = true,
-    scoped = true,
-  ): QitsNavRow[] {
-    const drawn: { readonly entry: QitsNavEntry; readonly href: string }[] = [];
-    for (const entry of this.appLinks.entries(slot)) {
-      // The entry's subpath is the view it opens — '' is the application's root, which is what
-      // every entry was before subpaths existed.
-      const href = this.appLinks.href(entry.app, entry.subpath, scope);
-      if (href) drawn.push({ entry, href });
-    }
-    const matching = drawn
-      .filter(
-        ({ entry }) => (scoped || entry.host !== null) && this.appLinks.isCurrent(entry, scope),
-      )
-      .map(({ entry }) => entry);
-    const inside = new Set(matching);
-    const deepest = Math.max(-1, ...matching.map((entry) => entry.subpath.length));
-    return drawn.map(({ entry, href }) => ({
-      kind: 'link' as const,
-      key: `${keyPrefix}:${entry.app}:${entry.label}`,
-      label: entry.label,
-      href,
-      current: inside.has(entry) && entry.subpath.length === deepest,
-      child,
-    }));
   }
 }
 

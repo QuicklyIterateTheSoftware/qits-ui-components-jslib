@@ -12,15 +12,9 @@ import { provideRouter, Router } from '@angular/router';
 
 import { QITS_BROWSER_ORIGIN } from './app-links';
 import { QITS_BUILDS, type QitsBuild, type QitsBuildsSource } from './builds';
-import { QitsMainLayout } from './main-layout';
+import { QitsMainLayout, type QitsNavLink } from './main-layout';
 import { QitsNavSubmenuSlot } from './nav-submenu';
-import {
-  provideQitsNavigationLinks,
-  provideQitsNavigationTree,
-  QITS_NAVIGATION,
-  type QitsNavigation,
-  type QitsNavLink,
-} from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 import { provideQitsProjectList, QITS_PROJECTS, type QitsProject } from './projects';
 import { provideQitsRepositoryList, QITS_REPOSITORIES, type QitsRepository } from './repositories';
 import { provideQitsScope, QITS_SCOPE, type QitsRouting, type QitsScope } from './scope';
@@ -34,14 +28,13 @@ describe('QitsMainLayout', () => {
 
   /**
    * The layout hosts a `<router-outlet />`, so it needs a router even with nothing to route to.
-   * The literal source stands in for the edge: nothing is fetched, so there is no request to
-   * flush before an assertion and no pending task to wait on.
+   * The flat list is an input: nothing is fetched, so there is no request to flush before an
+   * assertion and no pending task to wait on.
    */
   function render(links: readonly QitsNavLink[] = PLATFORM): ComponentFixture<QitsMainLayout> {
-    TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideQitsNavigationLinks(links)],
-    });
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(QitsMainLayout);
+    fixture.componentRef.setInput('links', links);
     fixture.detectChanges();
     return fixture;
   }
@@ -76,8 +69,8 @@ describe('QitsMainLayout', () => {
       .map((a) => a.textContent?.trim());
   }
 
-  describe('the flat shape an edge without slots answers', () => {
-    it('renders what the navigation source gives it, as plain hrefs', () => {
+  describe('the flat list', () => {
+    it('renders the links it is given, as plain hrefs', () => {
       const anchors = links(render());
       expect(anchors.map((a) => a.textContent?.trim())).toEqual(['Home', 'CI', 'Docs']);
       expect(anchors.map((a) => a.getAttribute('href'))).toEqual(PLATFORM.map((link) => link.href));
@@ -102,16 +95,11 @@ describe('QitsMainLayout', () => {
       expect(current(render())).toEqual(['CI']);
     });
 
-    it('lets a non-empty [links] beat the source outright', () => {
+    it('follows a new [links] list', () => {
       const fixture = render();
       fixture.componentRef.setInput('links', [{ label: 'Docs', href: '/docs/' }]);
       fixture.detectChanges();
       expect(labels(fixture)).toEqual(['Docs']);
-
-      // Empty is the default, not an override: the source comes back rather than the nav emptying.
-      fixture.componentRef.setInput('links', []);
-      fixture.detectChanges();
-      expect(labels(fixture)).toEqual(['Home', 'CI', 'Docs']);
     });
   });
 
@@ -128,28 +116,11 @@ describe('QitsMainLayout', () => {
     expect(nav.getAttribute('aria-label')).toBe('qits ci navigation');
   });
 
-  it('renders nothing and says it is busy until the source answers', () => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: QITS_NAVIGATION, useValue: { tree: signal(undefined), failed: signal(false) } },
-      ],
-    });
-    const fixture = TestBed.createComponent(QitsMainLayout);
-    fixture.detectChanges();
-
-    expect(links(fixture)).toEqual([]);
-    expect(fixture.nativeElement.querySelector('nav').getAttribute('aria-busy')).toBe('true');
-    // Waiting is not stranded: no escape link, because one may still be on its way.
-    expect(fixture.nativeElement.querySelector('.qits-layout-escape')).toBeNull();
-  });
-
-  it('offers one way out when the answer is empty, and no compiled-in list', () => {
+  it('offers one way out when there is nothing to draw, and no compiled-in list', () => {
     const fixture = render([]);
     const escape = fixture.nativeElement.querySelector('.qits-layout-escape') as HTMLAnchorElement;
 
     expect(links(fixture)).toEqual([]);
-    expect(fixture.nativeElement.querySelector('nav').getAttribute('aria-busy')).toBeNull();
     expect(fixture.nativeElement.querySelector('.qits-layout-stranded')?.textContent).toBe(
       'Navigation unavailable',
     );
@@ -157,12 +128,11 @@ describe('QitsMainLayout', () => {
     expect(escape.getAttribute('href')).toBe('/');
   });
 
-  it('strands an app that never provided a source, rather than failing to bootstrap', () => {
+  it('needs no platform origins to draw a flat list, or nothing at all', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(QitsMainLayout);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.qits-layout-escape')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('nav').getAttribute('aria-busy')).toBeNull();
   });
 
   it('starts closed, and the burger says so', () => {
@@ -208,9 +178,8 @@ describe('QitsMainLayout', () => {
   });
 
   /**
-   * The nested sidebar: what the platform serves, filed under what the address says is on screen.
-   * Not "does the navigation work" — that is `toNavTree`'s and `QitsAppLinks`' own specs — but the
-   * shape this layout builds out of the three reads.
+   * The nested sidebar: the project in scope and its repositories, filed under what the address
+   * says is on screen, at the addresses the platform origins give.
    */
   describe('the scoped sidebar', () => {
     @Component({ template: '' })
@@ -218,112 +187,6 @@ describe('QitsMainLayout', () => {
 
     const PROJECTS_ORIGIN = 'https://projects.dev.example.com';
     const CI_ORIGIN = 'https://ci.dev.example.com';
-    const ENVIRONMENT_ORIGIN = 'https://dev.example.com';
-
-    const TREE: QitsNavigation = {
-      environment: 'dev',
-      origin: 'https://dev.example.com',
-      slots: {
-        system: [
-          {
-            app: 'qits-projects',
-            label: 'Overview',
-            host: 'projects',
-            path: '/projects',
-            origin: PROJECTS_ORIGIN,
-            position: 1,
-          },
-          // Not flipped yet: no host of its own, so the environment origin and its own segment.
-          {
-            app: 'qits-platform-system',
-            label: 'System',
-            host: null,
-            path: '/system',
-            origin: ENVIRONMENT_ORIGIN,
-            position: 4,
-          },
-        ],
-        platform: [
-          {
-            app: 'qits-platform-events',
-            label: 'Events',
-            host: 'events',
-            path: '/events',
-            origin: 'https://events.dev.example.com',
-            position: 1,
-          },
-        ],
-        'project.detail': [
-          {
-            app: 'qits-workspaces',
-            label: 'Workspaces',
-            host: 'workspaces',
-            path: '/workspaces',
-            origin: 'https://workspaces.dev.example.com',
-            position: 1,
-          },
-        ],
-        'services.details': [
-          { app: 'qits-ci', label: 'CI', host: 'ci', path: '/ci', origin: CI_ORIGIN, position: 2 },
-          {
-            app: 'qits-artifacts',
-            label: 'Artifacts',
-            host: null,
-            path: '/artifacts',
-            origin: ENVIRONMENT_ORIGIN,
-            position: 3,
-          },
-          {
-            app: 'qits-docs',
-            label: 'Docs',
-            host: 'docs',
-            path: '/docs',
-            origin: 'https://docs.dev.example.com',
-            position: 1,
-          },
-          // A subpathed entry: it opens a view of the projects app under the scope, not its root.
-          {
-            app: 'qits-projects',
-            label: 'Api Docs',
-            host: 'projects',
-            path: '/projects',
-            origin: PROJECTS_ORIGIN,
-            position: 6,
-            subpath: 'api-docs',
-          },
-        ],
-        'libs.details': [
-          {
-            app: 'qits-docs',
-            label: 'Docs',
-            host: 'docs',
-            path: '/docs',
-            origin: 'https://docs.dev.example.com',
-            position: 1,
-          },
-        ],
-        // The seventh archetype slot: what an application has to say about a standalone web
-        // application — its own server, its own image, its own deployment.
-        'apps.details': [
-          {
-            app: 'qits-ci',
-            label: 'CI',
-            host: 'ci',
-            path: '/ci',
-            origin: CI_ORIGIN,
-            position: 2,
-          },
-          {
-            app: 'qits-docs',
-            label: 'Docs',
-            host: 'docs',
-            path: '/docs',
-            origin: 'https://docs.dev.example.com',
-            position: 1,
-          },
-        ],
-      },
-    };
 
     const PROJECTS: readonly QitsProject[] = [
       { id: 'p1', slug: 'qits', name: 'qits' },
@@ -346,12 +209,15 @@ describe('QitsMainLayout', () => {
       readonly repositories?: readonly QitsRepository[];
       readonly repositoriesFailed?: boolean;
       readonly pendingRepositories?: boolean;
+      readonly origins?: boolean;
     }): Promise<ComponentFixture<QitsMainLayout>> {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([{ path: '**', component: Blank }]),
           provideLocationMocks(),
-          provideQitsNavigationTree(TREE),
+          ...(options?.origins === false
+            ? []
+            : [provideQitsPlatformOrigins({ platformDomain: 'dev.example.com' })]),
           provideQitsProjectList(PROJECTS),
           options?.pendingRepositories
             ? {
@@ -375,28 +241,23 @@ describe('QitsMainLayout', () => {
       return fixture;
     }
 
-    it('shows only the platform-wide group while no project is in scope', async () => {
+    it('draws nothing but the way out while no project is in scope', async () => {
       const fixture = await renderTree();
-      // No project: no Project node, no repository groups, and PLATFORM is about a project.
-      expect(headings(fixture)).toEqual(['SYSTEM']);
-      expect(labels(fixture)).toEqual(['Overview', 'System']);
+      expect(labels(fixture)).toEqual([]);
+      expect(fixture.nativeElement.querySelector('.qits-layout-escape')).not.toBeNull();
     });
 
-    it('draws the project, its repositories by group, then the platform-wide groups', async () => {
+    it('draws the project, then its repositories by group', async () => {
       const fixture = await renderTree({ url: '/qits/' });
 
-      expect(headings(fixture)).toEqual(['SERVICES', 'LIBS', 'PLATFORM', 'SYSTEM']);
+      expect(headings(fixture)).toEqual(['SERVICES', 'LIBS']);
       expect(labels(fixture)).toEqual([
         'Project',
         'Project setup',
-        'Workspaces',
         'qits-ci',
         'qits-projects',
         'Qits-web',
         'qits-eventstream',
-        'Events',
-        'Overview',
-        'System',
       ]);
       // A repository of an archetype this library does not group is left out rather than guessed at.
       expect(labels(fixture)).not.toContain('qits-qits');
@@ -410,7 +271,7 @@ describe('QitsMainLayout', () => {
       expect(names).toEqual(['qits-ci', 'qits-projects', 'Qits-web', 'qits-eventstream']);
     });
 
-    it('addresses every row on the host that serves it', async () => {
+    it('addresses every row on the projects host, from the platform origins', async () => {
       const fixture = await renderTree({ url: '/qits/' });
       const href = (label: string) =>
         links(fixture)
@@ -419,11 +280,13 @@ describe('QitsMainLayout', () => {
 
       expect(href('Project')).toBe(`${PROJECTS_ORIGIN}/qits/`);
       expect(href('Project setup')).toBe(`${PROJECTS_ORIGIN}/qits/project-setup`);
-      expect(href('Workspaces')).toBe('https://workspaces.dev.example.com/qits/');
       expect(href('qits-ci')).toBe(`${PROJECTS_ORIGIN}/qits/services/qits-ci/`);
-      expect(href('Events')).toBe('https://events.dev.example.com/qits/');
-      // No host of its own: the environment origin, at the segment the platform says it answers on.
-      expect(href('System')).toBe(`${ENVIRONMENT_ORIGIN}/system/`);
+    });
+
+    it('fails without the platform origins once there is a project to draw', async () => {
+      await expect(renderTree({ url: '/qits/', origins: false })).rejects.toThrow(
+        /provideQitsPlatformOrigins/,
+      );
     });
 
     it('is the Project itself on the projects host, with no category in scope', async () => {
@@ -431,93 +294,22 @@ describe('QitsMainLayout', () => {
       expect(current(fixture)).toEqual(['Project']);
     });
 
+    it('is Project setup on its own page', async () => {
+      const fixture = await renderTree({ url: '/qits/project-setup' });
+      expect(current(fixture)).toEqual(['Project setup']);
+    });
+
     it('opens the repository in scope, and only that one', async () => {
       const fixture = await renderTree({ url: '/qits/services/qits-ci/' });
-
-      expect(labels(fixture)).toEqual([
-        'Project',
-        'Project setup',
-        'Workspaces',
-        'qits-ci',
-        'Docs',
-        'CI',
-        'Artifacts',
-        'Api Docs',
-        'qits-projects',
-        'Qits-web',
-        'qits-eventstream',
-        'Events',
-        'Overview',
-        'System',
-      ]);
-      // The open row's children are the entries of *its* category, in the platform's order.
-      const children = links(fixture).filter((a) => a.classList.contains('qits-layout-link-child'));
-      expect(children.map((a) => a.textContent?.trim())).toEqual([
-        'Project setup',
-        'Workspaces',
-        'Docs',
-        'CI',
-        'Artifacts',
-        'Api Docs',
-      ]);
       expect(current(fixture)).toEqual(['qits-ci']);
     });
 
-    it('addresses a subpathed entry at its view under the scope, and marks it the page there', async () => {
-      const fixture = await renderTree({
-        url: '/qits/services/qits-ci/api-docs',
-        browserOrigin: PROJECTS_ORIGIN,
-      });
-
-      // The subpath rides after the scope: the entry opens a view of its app for this repository.
-      expect(
-        links(fixture)
-          .find((a) => a.textContent?.trim() === 'Api Docs')
-          ?.getAttribute('href'),
-      ).toBe(`${PROJECTS_ORIGIN}/qits/services/qits-ci/api-docs`);
-      expect(current(fixture)).toEqual(['Api Docs']);
-    });
-
-    it('marks the entry whose host the reader is on, inside the repository in scope', async () => {
+    it('marks no row the page on another host', async () => {
       const fixture = await renderTree({
         url: '/qits/services/qits-ci/runs/7',
         browserOrigin: CI_ORIGIN,
       });
-
-      // On the ci host the repository row is a link away, and the CI entry is the page.
-      expect(current(fixture)).toEqual(['CI']);
-      expect(
-        links(fixture)
-          .find((a) => a.textContent?.trim() === 'CI')
-          ?.getAttribute('href'),
-      ).toBe(`${CI_ORIGIN}/qits/services/qits-ci/`);
-    });
-
-    /** An application the platform has not flipped yet is drawn all the same, at its own segment. */
-    it('marks an unflipped application current on the environment origin, under its segment', async () => {
-      const fixture = await renderTree({ url: '/system/nodes', browserOrigin: ENVIRONMENT_ORIGIN });
-
-      expect(
-        links(fixture)
-          .find((a) => a.textContent?.trim() === 'System')
-          ?.getAttribute('href'),
-      ).toBe(`${ENVIRONMENT_ORIGIN}/system/`);
-      expect(current(fixture)).toEqual(['System']);
-    });
-
-    /**
-     * Under a repository the same application has nothing scoped to point at, so the row goes to
-     * its front page — and says nothing about the repository on screen, which it cannot show.
-     */
-    it('links an unflipped application unscoped under a repository, and never as the page', async () => {
-      const fixture = await renderTree({
-        url: '/qits/services/qits-ci/',
-        browserOrigin: ENVIRONMENT_ORIGIN,
-      });
-      const artifacts = links(fixture).find((a) => a.textContent?.trim() === 'Artifacts');
-
-      expect(artifacts?.getAttribute('href')).toBe(`${ENVIRONMENT_ORIGIN}/artifacts/`);
-      expect(artifacts?.getAttribute('aria-current')).toBeNull();
+      expect(current(fixture)).toEqual([]);
     });
 
     /**
@@ -542,27 +334,16 @@ describe('QitsMainLayout', () => {
       it('draws the components first, in name order, then what is left of the categories', async () => {
         const fixture = await renderTree({ url: '/qits/', repositories: MIXED });
 
-        expect(headings(fixture)).toEqual([
-          'qits-artifacts',
-          'qits-ci',
-          'LIBS',
-          'FRONTENDS',
-          'PLATFORM',
-          'SYSTEM',
-        ]);
+        expect(headings(fixture)).toEqual(['qits-artifacts', 'qits-ci', 'LIBS', 'FRONTENDS']);
         expect(labels(fixture)).toEqual([
           'Project',
           'Project setup',
-          'Workspaces',
           'qits-artifacts-service',
           // Both repositories of the component sit together, whatever their archetypes are.
           'qits-ci-daemon',
           'qits-ci-service',
           'qits-eventstream',
           'qits-spa-home',
-          'Events',
-          'Overview',
-          'System',
         ]);
       });
 
@@ -571,7 +352,7 @@ describe('QitsMainLayout', () => {
           url: '/qits/',
           repositories: MIXED.filter((repository) => repository.component),
         });
-        expect(headings(fixture)).toEqual(['qits-artifacts', 'qits-ci', 'PLATFORM', 'SYSTEM']);
+        expect(headings(fixture)).toEqual(['qits-artifacts', 'qits-ci']);
       });
 
       it('addresses a repository by its component, and one without by its category', async () => {
@@ -585,26 +366,12 @@ describe('QitsMainLayout', () => {
         expect(href('qits-eventstream')).toBe(`${PROJECTS_ORIGIN}/qits/libs/qits-eventstream/`);
       });
 
-      it('opens a component address, with the children of the repository’s own archetype', async () => {
+      it('opens a component address', async () => {
         const fixture = await renderTree({
           url: '/qits/qits-ci/qits-ci-service/',
           repositories: MIXED,
         });
-
         expect(current(fixture)).toEqual(['qits-ci-service']);
-        // `services.details`, because that is what the repository IS — the slot vocabulary is about
-        // kinds of repository, and the component it belongs to says nothing about that.
-        const children = links(fixture).filter((a) =>
-          a.classList.contains('qits-layout-link-child'),
-        );
-        expect(children.map((a) => a.textContent?.trim())).toEqual([
-          'Project setup',
-          'Workspaces',
-          'Docs',
-          'CI',
-          'Artifacts',
-          'Api Docs',
-        ]);
       });
 
       /** A link made before the wrapper moved still resolves, and opens the row where it now sits. */
@@ -632,15 +399,7 @@ describe('QitsMainLayout', () => {
 
         expect(labels(fixture)).toContain('qits-ci-oci');
         expect(labels(fixture)).not.toContain('qits-qits');
-        // No archetype, so no slot to hang children off — the row is the whole of it.
         expect(current(fixture)).toEqual(['qits-ci-oci']);
-        expect(
-          links(fixture).filter((a) => a.classList.contains('qits-layout-link-child')),
-        ).toEqual(
-          links(fixture).filter((a) =>
-            ['Project setup', 'Workspaces'].includes(a.textContent?.trim() ?? ''),
-          ),
-        );
       });
     });
 
@@ -671,13 +430,10 @@ describe('QitsMainLayout', () => {
           'FRONTENDS',
           'CLI',
           'IMAGES',
-          'PLATFORM',
-          'SYSTEM',
         ]);
         expect(labels(fixture)).toEqual([
           'Project',
           'Project setup',
-          'Workspaces',
           'qits-ci-service',
           'qits-ci-daemon',
           'qits-eventstream-javalib',
@@ -685,9 +441,6 @@ describe('QitsMainLayout', () => {
           'qits-ci-frontend',
           'qits-cli-bootstrap',
           'node-base',
-          'Events',
-          'Overview',
-          'System',
         ]);
       });
 
@@ -699,44 +452,6 @@ describe('QitsMainLayout', () => {
             ?.getAttribute('href'),
         ).toBe(`${PROJECTS_ORIGIN}/qits/apps/qits-home-app/`);
       });
-
-      /** The children are the `apps.details` entries, and they hang off the app in scope alone. */
-      it('hangs the apps.details entries under the app in scope', async () => {
-        const fixture = await renderTree({
-          url: '/qits/apps/qits-home-app/',
-          repositories: ARCHETYPED,
-        });
-
-        expect(current(fixture)).toEqual(['qits-home-app']);
-        const children = links(fixture).filter((a) =>
-          a.classList.contains('qits-layout-link-child'),
-        );
-        expect(children.map((a) => a.textContent?.trim())).toEqual([
-          'Project setup',
-          'Workspaces',
-          // Position order inside the slot: Docs at 1, CI at 2.
-          'Docs',
-          'CI',
-        ]);
-        expect(children.find((a) => a.textContent?.trim() === 'CI')?.getAttribute('href')).toBe(
-          `${CI_ORIGIN}/qits/apps/qits-home-app/`,
-        );
-      });
-
-      /** Neighbours, not synonyms: a frontend row never picks up the app slot's entries. */
-      it('leaves a frontend row with its own slot, not the apps one', async () => {
-        const fixture = await renderTree({
-          url: '/qits/frontends/qits-ci-frontend/',
-          repositories: ARCHETYPED,
-        });
-
-        expect(current(fixture)).toEqual(['qits-ci-frontend']);
-        const children = links(fixture).filter((a) =>
-          a.classList.contains('qits-layout-link-child'),
-        );
-        // `frontends.details` is empty in this fixture, so only the Project node's children remain.
-        expect(children.map((a) => a.textContent?.trim())).toEqual(['Project setup', 'Workspaces']);
-      });
     });
 
     it('says the repositories are still coming, rather than drawing no groups', async () => {
@@ -744,7 +459,7 @@ describe('QitsMainLayout', () => {
       expect(fixture.nativeElement.querySelector('.qits-layout-note')?.textContent).toContain(
         'Loading repositories',
       );
-      expect(headings(fixture)).toEqual(['PLATFORM', 'SYSTEM']);
+      expect(headings(fixture)).toEqual([]);
     });
 
     it('says the repository read failed, out loud', async () => {
@@ -758,20 +473,8 @@ describe('QitsMainLayout', () => {
       expect(alert.textContent).toContain('Could not load repositories');
     });
 
-    /** PLATFORM is a group *about a project*, so it has nothing to say while none is open. */
-    it('hides the project-scoped group where no project is in scope', async () => {
-      expect(headings(await renderTree({ url: '/' }))).not.toContain('PLATFORM');
-    });
-
-    it('shows the project-scoped group once a project is', async () => {
-      expect(headings(await renderTree({ url: '/qits/' }))).toContain('PLATFORM');
-    });
-
     it('hangs the sub-menu under the row that is the page', async () => {
-      const fixture = await renderTree({
-        url: '/qits/services/qits-ci/runs/7',
-        browserOrigin: CI_ORIGIN,
-      });
+      const fixture = await renderTree({ url: '/qits/services/qits-ci/' });
       const templates = TestBed.createComponent(Templates);
       templates.detectChanges();
       TestBed.inject(QitsNavSubmenuSlot).register(templates.componentInstance.first());
@@ -780,13 +483,13 @@ describe('QitsMainLayout', () => {
       const items = [...fixture.nativeElement.querySelectorAll('.qits-layout-links > li')];
       const owner = items.find((li) => (li as HTMLElement).querySelector('.qits-layout-submenu'));
       expect((owner as HTMLElement).querySelector('.qits-layout-link')?.textContent?.trim()).toBe(
-        'CI',
+        'qits-ci',
       );
       expect(fixture.nativeElement.querySelector('.qits-layout-submenu-detached')).toBeNull();
     });
 
     it('detaches the sub-menu where no row is the page', async () => {
-      // A host that serves none of these applications: a bare `ng serve`, or one not flipped yet.
+      // A host that serves none of these rows: a bare `ng serve`, or another application.
       const fixture = await renderTree({
         url: '/qits/services/qits-ci/',
         browserOrigin: 'https://nowhere.example.com',
@@ -799,130 +502,6 @@ describe('QitsMainLayout', () => {
       expect(current(fixture)).toEqual([]);
       expect(fixture.nativeElement.querySelector('.qits-layout-submenu-detached')).not.toBeNull();
       expect(fixture.nativeElement.querySelectorAll('.qits-layout-submenu')).toHaveLength(1);
-    });
-
-    /**
-     * One application, two rows, one slot: qits-workspaces hangs both `Workspaces` and `Editor`
-     * under the Project node, and the two differ only by the subpath the second one opens. The
-     * platform keys an entry by slot and label, so this is a shape the edge now serves — and the
-     * application alone can no longer name a row, nor a prefix match alone name the page.
-     */
-    describe('two entries of one application in one slot', () => {
-      const WORKSPACES_ORIGIN = 'https://workspaces.dev.example.com';
-
-      const TWO_ROWS: QitsNavigation = {
-        ...TREE,
-        slots: {
-          ...TREE.slots,
-          'project.detail': [
-            {
-              app: 'qits-workspaces',
-              label: 'Workspaces',
-              host: 'workspaces',
-              path: '/workspaces',
-              origin: WORKSPACES_ORIGIN,
-              position: 1,
-            },
-            {
-              app: 'qits-workspaces',
-              label: 'Editor',
-              host: 'workspaces',
-              path: '/workspaces',
-              origin: WORKSPACES_ORIGIN,
-              position: 2,
-              subpath: 'editor',
-            },
-          ],
-        },
-      };
-
-      /** The reader is on the workspaces host, which is the one that serves both rows. */
-      async function renderBoth(
-        url: string,
-        browserOrigin = WORKSPACES_ORIGIN,
-      ): Promise<ComponentFixture<QitsMainLayout>> {
-        TestBed.configureTestingModule({
-          providers: [
-            provideRouter([{ path: '**', component: Blank }]),
-            provideLocationMocks(),
-            provideQitsNavigationTree(TWO_ROWS),
-            provideQitsProjectList(PROJECTS),
-            provideQitsRepositoryList(REPOSITORIES, 'r9'),
-            provideQitsScope('repository'),
-            { provide: QITS_BROWSER_ORIGIN, useValue: browserOrigin },
-          ],
-        });
-        await TestBed.inject(Router).navigateByUrl(url);
-        const fixture = TestBed.createComponent(QitsMainLayout);
-        fixture.detectChanges();
-        return fixture;
-      }
-
-      function rows(fixture: ComponentFixture<unknown>): HTMLAnchorElement[] {
-        return links(fixture).filter((a) =>
-          ['Workspaces', 'Editor'].includes(a.textContent?.trim() ?? ''),
-        );
-      }
-
-      it('draws both rows, in position order, each at its own address', async () => {
-        const both = rows(await renderBoth('/qits/'));
-
-        expect(both.map((a) => a.textContent?.trim())).toEqual(['Workspaces', 'Editor']);
-        // The subpath is what the two hrefs differ by; without it they would be one destination.
-        expect(both.map((a) => a.getAttribute('href'))).toEqual([
-          `${WORKSPACES_ORIGIN}/qits/`,
-          `${WORKSPACES_ORIGIN}/qits/editor`,
-        ]);
-      });
-
-      /**
-       * Two rows keyed by the application alone are one key to `@for … track`, and Angular says so
-       * with NG0955 — on the *reconcile*, which is why this navigates rather than only rendering.
-       * A duplicated key is not a cosmetic warning: it is what lets the list attribute one row's
-       * DOM to the other across a re-render.
-       */
-      it('gives each row a key of its own, so neither is tracked as the other', async () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        try {
-          const fixture = await renderBoth('/qits/');
-          await TestBed.inject(Router).navigateByUrl('/qits/editor');
-          fixture.detectChanges();
-
-          expect(rows(fixture).map((a) => a.textContent?.trim())).toEqual(['Workspaces', 'Editor']);
-          expect(rows(fixture).map((a) => a.getAttribute('href'))).toEqual([
-            `${WORKSPACES_ORIGIN}/qits/`,
-            `${WORKSPACES_ORIGIN}/qits/editor`,
-          ]);
-          expect(warn.mock.calls.flat().join(' ')).not.toContain('NG0955');
-        } finally {
-          warn.mockRestore();
-        }
-      });
-
-      it('gives the page to the subpathed row, not to its subpath-less sibling', async () => {
-        // `isCurrent` is a prefix test, so `Workspaces` matches here too — the deeper view wins.
-        expect(current(await renderBoth('/qits/editor'))).toEqual(['Editor']);
-      });
-
-      it('leaves the subpath-less row the page on its own view', async () => {
-        expect(current(await renderBoth('/qits/'))).toEqual(['Workspaces']);
-      });
-
-      it('hangs the sub-menu exactly once, under the row that is the page', async () => {
-        const fixture = await renderBoth('/qits/editor');
-        const templates = TestBed.createComponent(Templates);
-        templates.detectChanges();
-        TestBed.inject(QitsNavSubmenuSlot).register(templates.componentInstance.first());
-        fixture.detectChanges();
-
-        expect(fixture.nativeElement.querySelectorAll('.qits-layout-submenu')).toHaveLength(1);
-        const items = [...fixture.nativeElement.querySelectorAll('.qits-layout-links > li')];
-        const owner = items.find((li) => (li as HTMLElement).querySelector('.qits-layout-submenu'));
-        expect((owner as HTMLElement).querySelector('.qits-layout-link')?.textContent?.trim()).toBe(
-          'Editor',
-        );
-        expect(fixture.nativeElement.querySelector('.qits-layout-submenu-detached')).toBeNull();
-      });
     });
   });
 
@@ -1034,12 +613,12 @@ describe('QitsMainLayout', () => {
         providers: [
           provideRouter([{ path: '**', component: Blank }]),
           provideLocationMocks(),
-          provideQitsNavigationLinks(PLATFORM),
           provideQitsProjectList(projects, options),
           provideQitsScope('project'),
         ],
       });
       const fixture = TestBed.createComponent(QitsMainLayout);
+      fixture.componentRef.setInput('links', PLATFORM);
       fixture.detectChanges();
       return fixture;
     }
@@ -1086,7 +665,6 @@ describe('QitsMainLayout', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([]),
-          provideQitsNavigationLinks(PLATFORM),
           {
             provide: QITS_PROJECTS,
             useValue: { projects: signal(PROJECTS), failed: signal(false) },
@@ -1094,6 +672,7 @@ describe('QitsMainLayout', () => {
         ],
       });
       const fixture = TestBed.createComponent(QitsMainLayout);
+      fixture.componentRef.setInput('links', PLATFORM);
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.qits-layout-brand')).not.toBeNull();
@@ -1104,7 +683,6 @@ describe('QitsMainLayout', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([]),
-          provideQitsNavigationLinks(PLATFORM),
           {
             provide: QITS_PROJECTS,
             useValue: {
@@ -1116,6 +694,7 @@ describe('QitsMainLayout', () => {
         ],
       });
       const fixture = TestBed.createComponent(QitsMainLayout);
+      fixture.componentRef.setInput('links', PLATFORM);
       fixture.detectChanges();
 
       expect(
@@ -1243,14 +822,13 @@ describe('QitsMainLayout', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([]),
-          // The flat shape names no ci host and carries no environment origin, so this is also the
-          // platform on which a run has no address at all — the degraded case, by default.
-          provideQitsNavigationLinks(PLATFORM),
+          // No platform origins by default: a run then has no address at all — the degraded case.
           { provide: QITS_BUILDS, useValue: source },
           ...(options?.providers ?? []),
         ],
       });
       const fixture = TestBed.createComponent(QitsMainLayout);
+      fixture.componentRef.setInput('links', PLATFORM);
       fixture.detectChanges();
       return fixture;
     }
@@ -1516,25 +1094,10 @@ describe('QitsMainLayout', () => {
     describe('the way into the run', () => {
       const CI_ORIGIN = 'https://ci.dev.example.com';
 
-      /** The platform serving qits-ci on a host of its own, with a repository on screen. */
+      /** The platform origins, with a repository on screen. */
       function servingCi(scope: QitsScope): (Provider | EnvironmentProviders)[] {
         return [
-          provideQitsNavigationTree({
-            environment: 'dev',
-            origin: 'https://dev.example.com',
-            slots: {
-              'services.details': [
-                {
-                  app: 'qits-ci',
-                  label: 'CI',
-                  host: 'ci',
-                  path: '/ci',
-                  origin: CI_ORIGIN,
-                  position: 1,
-                },
-              ],
-            },
-          }),
+          provideQitsPlatformOrigins({ platformDomain: 'dev.example.com' }),
           {
             provide: QITS_SCOPE,
             useValue: {
@@ -1577,7 +1140,7 @@ describe('QitsMainLayout', () => {
         expect(rows(fixture)[0].getAttribute('href')).toBe(`${CI_ORIGIN}/qits/runs/run-1`);
       });
 
-      it('draws the row as the text it always was where the platform serves no ci', () => {
+      it('draws the row as text where the application gave no platform origins', () => {
         const fixture = renderBuilds(RUNS);
         open(fixture);
 

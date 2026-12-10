@@ -3,8 +3,8 @@
  * One building block per feature of `@qits/ui-components` that makes a REST call (ticket
  * qits-1284). A block adds its interactions to the provider's `PactV4` from that provider's golden
  * masters, binding only the fields the library reads, and runs each one through the library's
- * **real** client against the pact mock server: the consumer's own providers, with the navigation
- * pointing the application's origin at the mock server. Nothing here composes a request.
+ * **real** client against the pact mock server: the consumer's own providers, with the platform
+ * origins pointing at the mock server. Nothing here composes a request.
  *
  * Every interaction names the library (`qits-via`) and the consumer as the app whose UI caused it
  * (`qits-trigger`), so a provider's verification and the contracts report both read
@@ -18,14 +18,11 @@ import { firstValueFrom } from 'rxjs';
 import { addGoldenInteraction, type Via } from '@qits/angular/testing';
 import {
   provideQitsBuilds,
-  provideQitsNavigation,
-  provideQitsNavigationTree,
+  provideQitsPlatformOrigins,
   provideQitsProjects,
   provideQitsStandardReportKinds,
   QITS_BUILDS,
   QITS_EVENT_SOURCE,
-  QITS_NAVIGATION,
-  QITS_NAVIGATION_URL,
   QITS_PROJECTS,
   QITS_REPOSITORIES,
   QITS_SCOPE,
@@ -45,7 +42,6 @@ export type UiComponentsAppProviders = readonly (Provider | EnvironmentProviders
 
 /** A feature of the library that makes a REST call, and so one block of a consumer's pacts. */
 export type UiComponentsFeature =
-  | 'NAVIGATION'
   | 'PROJECTS'
   | 'REPOSITORIES'
   | 'ACTIVE_RUNS'
@@ -62,7 +58,7 @@ export interface UiComponentsPactContext {
   readonly via: Via;
   /**
    * The application's own providers (`appConfig.providers`), which the real clients are built
-   * from; the block overrides only the navigation (to point at the mock server), the scope where
+   * from; the block overrides only the platform origins (to point at the mock server), the scope where
    * it needs a project, and the builds' event stream (off). Default:
    * {@link uiComponentsDefaultProviders}.
    */
@@ -89,7 +85,7 @@ export interface UiComponentsBlock {
 export function uiComponentsDefaultProviders(): UiComponentsAppProviders {
   return [
     provideHttpClient(withFetch()),
-    provideQitsNavigation(),
+    provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' }),
     provideQitsProjects(),
     provideQitsBuilds(),
     provideQitsStandardReportKinds(),
@@ -98,7 +94,6 @@ export function uiComponentsDefaultProviders(): UiComponentsAppProviders {
 
 /** The UI interaction behind each call, as `qits-trigger.interaction` names it. Stable: a rename is a pact change. */
 export const UI_COMPONENTS_TRIGGERS = {
-  NAVIGATION: 'show-main-navigation',
   PROJECTS: 'show-project-picker',
   REPOSITORIES: 'show-project-repositories',
   ACTIVE_RUNS: 'show-active-builds',
@@ -108,16 +103,6 @@ export const UI_COMPONENTS_TRIGGERS = {
   RAW_FILE: 'show-screenshot',
   WORK_BRIEFS: 'show-work-brief',
 } as const;
-
-/** `/main-navigation`, as `toNavTree` and `QitsAppLinks` read it. */
-const NAVIGATION_STATE = 'a published navigation';
-/**
- * The navigation's slot keys are spelled with a dot (`services.details`), which a `consumes` path
- * cannot step into, so `slots` is bound whole: every entry's `app`, `label`, `host`, `origin`,
- * `path`, `position` and `subpath`, which is every field `toNavTree` reads of it. The same holds for
- * `applications`, whose entries carry exactly the `origin` and `apiDocs` the library reads.
- */
-const NAVIGATION_CONSUMES = ['origin', 'projectOrigin', 'slots', 'applications'];
 
 const PROJECTS_STATE = 'a project exists';
 const PROJECTS_CONSUMES = [
@@ -204,21 +189,9 @@ const WORK_BRIEFS_CONSUMES = [
   'briefs[].updatedAt',
 ];
 
-/** The navigation an application's origin is read from: the mock server, for `app`. */
-function originAt(app: string, url: string): EnvironmentProviders {
-  return provideQitsNavigationTree({ applications: { [app]: { origin: url } } });
-}
-
-/**
- * The git host at `url`. The library finds it by its host, `githost`, so the navigation names that
- * host in an entry: the mock server's own hostname is not `githost`.
- */
-function githostAt(url: string): EnvironmentProviders {
-  const app = 'qits-githost-goservice';
-  return provideQitsNavigationTree({
-    slots: { platform: [{ app, label: 'Git host', host: 'githost', origin: url }] },
-    applications: { [app]: { origin: url } },
-  });
+/** Every application at the mock server: the library's calls all go to `url`. */
+function originsAt(url: string): EnvironmentProviders {
+  return provideQitsPlatformOrigins({ api: () => url, page: () => url });
 }
 
 /**
@@ -272,40 +245,6 @@ function answered<T>(source: { failed: Signal<boolean> }, value: T | undefined):
 const trigger = (context: UiComponentsPactContext, interaction: string) =>
   ({ kind: 'ui', app: context.consumer, interaction }) as const;
 
-/** `GET /main-navigation`, by `provideQitsNavigation({ url })` against qits-edge's mock server. */
-export const UI_COMPONENTS_NAVIGATION: UiComponentsBlock = {
-  feature: 'NAVIGATION',
-  provider: 'qits-edge-service',
-  operations: ['getMainNavigation'],
-  pact: (pact, context) =>
-    addGoldenInteraction(pact, providerMasters('qits-edge-service', context.from), {
-      provider: 'qits-edge-service',
-      state: NAVIGATION_STATE,
-      operationId: 'getMainNavigation',
-      trigger: trigger(context, UI_COMPONENTS_TRIGGERS.NAVIGATION),
-      consumes: NAVIGATION_CONSUMES,
-      via: context.via,
-    }).executeTest((server) =>
-      inBed(
-        context,
-        [provideQitsNavigation({ url: `${server.url}${QITS_NAVIGATION_URL}` })],
-        async () => {
-          const navigation = TestBed.inject(QITS_NAVIGATION);
-          const tree = await settled(
-            () => answered(navigation, navigation.tree()),
-            'the navigation',
-          );
-          check(tree.legacy === undefined, 'the navigation answered without slots');
-          check(tree.entries.length > 0, 'the navigation has no entries');
-          check(
-            Object.keys(tree.origins ?? {}).length > 0,
-            'the navigation names no application origin',
-          );
-        },
-      ),
-    ),
-};
-
 /** `GET /projects/api/projects`, by `QITS_PROJECTS` on qits-projects' origin. */
 export const UI_COMPONENTS_PROJECTS: UiComponentsBlock = {
   feature: 'PROJECTS',
@@ -320,7 +259,7 @@ export const UI_COMPONENTS_PROJECTS: UiComponentsBlock = {
       consumes: PROJECTS_CONSUMES,
       via: context.via,
     }).executeTest((server) =>
-      inBed(context, [originAt('qits-projects', server.url)], async () => {
+      inBed(context, [originsAt(server.url)], async () => {
         const source = TestBed.inject(QITS_PROJECTS);
         const projects = await settled(() => answered(source, source.projects()), 'the projects');
         check(projects.length > 0, 'no project listed');
@@ -363,7 +302,7 @@ export const UI_COMPONENTS_REPOSITORIES: UiComponentsBlock = {
     }).executeTest((server) =>
       inBed(
         context,
-        [originAt('qits-projects', server.url), { provide: QITS_SCOPE, useValue: scope }],
+        [originsAt(server.url), { provide: QITS_SCOPE, useValue: scope }],
         async () => {
           const source = TestBed.inject(QITS_REPOSITORIES);
           const scoped = await settled(
@@ -411,7 +350,7 @@ export const UI_COMPONENTS_ACTIVE_RUNS: UiComponentsBlock = {
       consumes: ACTIVE_RUNS_CONSUMES,
       via: context.via,
     }).executeTest((server) =>
-      inBed(context, [originAt('qits-ci', server.url)], async () => {
+      inBed(context, [originsAt(server.url)], async () => {
         const source = TestBed.inject(QITS_BUILDS);
         const runs = await settled(() => answered(source, source.runs()), 'the active runs');
         check(runs.length > 0, 'no active run listed');
@@ -456,7 +395,7 @@ export const UI_COMPONENTS_RUN_REPORTS: UiComponentsBlock = {
       UI_COMPONENTS_TRIGGERS.RUN_REPORTS,
       RUN_REPORTS_CONSUMES,
     ).executeTest((server) =>
-      inBed(context, [originAt('qits-ci', server.url)], async () => {
+      inBed(context, [originsAt(server.url)], async () => {
         const run = await firstValueFrom(client().runReports(runId));
         check(run.runId === runId, 'the summaries are of another run');
         check(run.reports.length > 0, 'the run lists no report');
@@ -469,7 +408,7 @@ export const UI_COMPONENTS_RUN_REPORTS: UiComponentsBlock = {
     );
     await add('getRunReport', UI_COMPONENTS_TRIGGERS.RUN_REPORT, RUN_REPORT_CONSUMES).executeTest(
       (server) =>
-        inBed(context, [originAt('qits-ci', server.url)], async () => {
+        inBed(context, [originsAt(server.url)], async () => {
           const report = await firstValueFrom(client().report(runId, reportId));
           check(report.id === reportId, 'the report is another one');
           check(report.payload && typeof report.payload === 'object', 'the report has no payload');
@@ -485,7 +424,7 @@ export const UI_COMPONENTS_RUN_REPORTS: UiComponentsBlock = {
       UI_COMPONENTS_TRIGGERS.RUN_REPORT,
       BASELINE_REPORTS_CONSUMES,
     ).executeTest((server) =>
-      inBed(context, [originAt('qits-ci', server.url)], async () => {
+      inBed(context, [originsAt(server.url)], async () => {
         const reports = await firstValueFrom(client().baselineReports(runId, kind));
         check(reports.length > 0, 'the baseline has no report of the kind');
         check(
@@ -518,7 +457,7 @@ export const UI_COMPONENTS_SOURCE_FILE: UiComponentsBlock = {
         consumes: kind === 'file' ? SOURCE_FILE_CONSUMES : ['error'],
         via: context.via,
       }).executeTest((server) =>
-        inBed(context, [githostAt(server.url)], async () => {
+        inBed(context, [originsAt(server.url)], async () => {
           const file = await TestBed.inject(QitsSourceFiles).read(
             op.params['repositoryId'],
             rev,
@@ -556,7 +495,7 @@ export const UI_COMPONENTS_RAW_FILE: UiComponentsBlock = {
       response: { contentType: RAW_FILE_TYPE, body: bytes },
       via: context.via,
     }).executeTest((server) =>
-      inBed(context, [githostAt(server.url)], async () => {
+      inBed(context, [originsAt(server.url)], async () => {
         const blob = await TestBed.inject(QitsRepositoryRawClient).raw(
           op.params['repositoryId'],
           rev,
@@ -599,7 +538,7 @@ export const UI_COMPONENTS_WORK_BRIEFS: UiComponentsBlock = {
       consumes: WORK_BRIEFS_CONSUMES,
       via: context.via,
     }).executeTest((server) =>
-      inBed(context, [originAt('qits-projects', server.url)], async () => {
+      inBed(context, [originsAt(server.url)], async () => {
         const briefs = TestBed.inject(QitsWorkBriefs);
         // Same order as the golden master's `id` query: ticket, then epic, then unknown.
         const ticket = briefs.request(projectId, ticketQualifiedId);
@@ -619,7 +558,6 @@ export const UI_COMPONENTS_WORK_BRIEFS: UiComponentsBlock = {
 
 /** Every block, by feature, in the order a consumer's pacts are made. */
 export const UI_COMPONENTS_BLOCKS: Readonly<Record<UiComponentsFeature, UiComponentsBlock>> = {
-  NAVIGATION: UI_COMPONENTS_NAVIGATION,
   PROJECTS: UI_COMPONENTS_PROJECTS,
   REPOSITORIES: UI_COMPONENTS_REPOSITORIES,
   ACTIVE_RUNS: UI_COMPONENTS_ACTIVE_RUNS,

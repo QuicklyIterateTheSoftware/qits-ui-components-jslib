@@ -3,12 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal, type EnvironmentProviders, type Provider } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
-import {
-  QITS_NAVIGATION,
-  provideQitsNavigationTree,
-  toNavTree,
-  type QitsNavTree,
-} from '../navigation';
+import { provideQitsPlatformOrigins } from '../platform-origins';
 import { provideQitsProjectList } from '../projects';
 import type { QitsReport, QitsReportContext } from '../reports';
 import {
@@ -31,10 +26,7 @@ const SHA = '3f9c2e1a7b4d8e0f1a2b3c4d5e6f708192a3b4c5';
 const FILE = 'service/src/test/java/eu/wohlben/qits/ci/api/CiReportResourceTest.java';
 const FILE_URL = `${GITHOST}/githost/api/repositories/repo-ci/file`;
 
-const NAVIGATION = {
-  slots: {},
-  applications: { 'qits-githost': { origin: GITHOST } },
-};
+const ORIGINS = provideQitsPlatformOrigins({ platformDomain: 'qits.example' });
 
 const REPOSITORIES: QitsRepository[] = [
   { id: 'repo-ci', name: 'qits-ci-service', component: 'qits-ci', category: 'services' },
@@ -81,9 +73,8 @@ function configure(extra: (Provider | EnvironmentProviders)[] = []): HttpTesting
       provideHttpClientTesting(),
       provideQitsStandardFailureInsights(),
       provideQitsProjectList([{ id: 'p-qits', slug: 'qits', name: 'QITS' }]),
-      ...(extra.length
-        ? extra
-        : [provideQitsNavigationTree(NAVIGATION), provideQitsRepositoryList(REPOSITORIES)]),
+      ORIGINS,
+      ...(extra.length ? extra : [provideQitsRepositoryList(REPOSITORIES)]),
     ],
   });
   return TestBed.inject(HttpTestingController);
@@ -188,24 +179,6 @@ describe('the code preview inside the test results', () => {
     http.verify();
     expect(gutter(fixture)).toEqual(['7', '8']);
   });
-
-  it('waits for the navigation to say where githost is', async () => {
-    const tree = signal<QitsNavTree | undefined>(undefined);
-    const http = configure([
-      { provide: QITS_NAVIGATION, useValue: { tree, failed: signal(false) } },
-      provideQitsRepositoryList(REPOSITORIES),
-    ]);
-    const fixture = render([failure()]);
-    open(fixture, 0);
-    TestBed.tick();
-    http.expectNone(() => true);
-
-    tree.set(toNavTree(NAVIGATION));
-    TestBed.tick();
-    expectRead(http).flush({ path: FILE, binary: false, size: 10, content: source(6) });
-    await settle(fixture);
-    expect(gutter(fixture)).toEqual(['3', '4', '5']);
-  });
 });
 
 describe('QitsCodePreview', () => {
@@ -248,7 +221,7 @@ describe('QitsCodePreview', () => {
 
   it('says so where there is no repository listing at all', () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), ORIGINS],
     });
     const fixture = render();
     expect(muted(fixture)).toContain('cannot be resolved here');
@@ -331,13 +304,6 @@ describe('QitsCodePreview', () => {
 
 describe('QitsCodePreview where the live listing does not cover the failure', () => {
   const PROJECTS = 'https://projects.qits.example';
-  const LIVE_NAVIGATION = {
-    slots: {},
-    applications: {
-      'qits-githost': { origin: GITHOST },
-      'qits-projects': { origin: PROJECTS },
-    },
-  };
   const listingUrl = (projectId: string) =>
     `${PROJECTS}/projects/api/projects/${projectId}/repositories`;
   const ENTRIES = {
@@ -371,7 +337,7 @@ describe('QitsCodePreview where the live listing does not cover the failure', ()
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideQitsNavigationTree(LIVE_NAVIGATION),
+        ORIGINS,
         provideQitsProjectList([
           { id: 'p-qits', slug: 'qits', name: 'QITS' },
           { id: 'p-other', slug: 'other', name: 'Other' },

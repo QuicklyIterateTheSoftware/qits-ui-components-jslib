@@ -15,7 +15,7 @@ import {
   contractsReport,
   type ContractsState,
 } from './fixtures/contracts/contracts-states';
-import { QITS_NAVIGATION, toNavTree } from './navigation';
+import { QITS_PLATFORM_ORIGINS, qitsDomainOrigins } from './platform-origins';
 import {
   provideQitsStandardReportKinds,
   QITS_REPORT_KINDS,
@@ -303,18 +303,7 @@ describe('QitsContractsReport', () => {
       repository: 'qits-workspaces-service',
     };
     const providers: Provider[] = [
-      {
-        provide: QITS_NAVIGATION,
-        useValue: {
-          tree: signal(
-            toNavTree({
-              slots: {},
-              applications: { 'qits-githost': { origin: 'https://githost.qits.example' } },
-            }),
-          ),
-          failed: signal(false),
-        },
-      },
+      { provide: QITS_PLATFORM_ORIGINS, useValue: qitsDomainOrigins('qits.example') },
       {
         provide: QITS_SCOPE,
         useValue: {

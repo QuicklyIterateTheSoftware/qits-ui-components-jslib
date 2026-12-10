@@ -3,7 +3,7 @@
 Angular components shared across qits frontends: `QitsButton`, `QitsBadge`, `QitsCard`, `QitsPicker`
 and the application skeleton `QitsMainLayout`. Standalone, `OnPush`, self-contained styles;
 `@angular/core` and `@angular/common` are peers, and `@angular/router` for the layout's
-`<router-outlet />`. The layout's navigation comes over `@angular/common/http`, a subpath of a peer
+`<router-outlet />`. The layout's reads come over `@angular/common/http`, a subpath of a peer
 already there — nothing new to install. The build stream opens through `@qits/angular`'s
 `QITS_EVENT_SOURCE`, and `<qits-work-ref>` renders an in-app link through its `QitsExit`
 (`>= 2026.1109.234938`); the app itself depends on `@qits/angular`: this package imports it but does
@@ -44,26 +44,32 @@ export class RunSummary {
 the chrome alive across navigation:
 
 ```ts
-import { provideQitsNavigation, QitsMainLayout } from '@qits/ui-components';
+import { provideQitsPlatformOrigins, provideQitsProjects, QitsMainLayout } from '@qits/ui-components';
 
 export const routes: Routes = [{ path: '', component: QitsMainLayout, children: [/* the app */] }];
 
 bootstrapApplication(App, {
-  providers: [provideHttpClient(), provideRouter(routes), provideQitsNavigation()],
+  providers: [
+    provideHttpClient(),
+    provideRouter(routes),
+    provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' }),
+    provideQitsProjects(),
+  ],
 });
 ```
 
-Sidebar from 768px up, burger below it, all in CSS. The entries are plain `<a href>` paths, because
-each destination is a separate application behind its own base path.
+Sidebar from 768px up, burger below it, all in CSS. The entries are plain `<a href>` links, because
+each destination is a separate application on its own host.
 
-`provideQitsNavigation()` — which needs `provideHttpClient()` — asks the gateway once, at
-`/main-navigation`, what the platform contains; nothing here is compiled in. Until it answers the
-navigation is empty and `aria-busy`; if it fails or comes back empty the layout offers one link to
-`/`. `provideQitsNavigationLinks([…])` answers the same contract from a literal, without a request,
-for specs and stories. A non-empty `[links]` input overrides both.
+`provideQitsPlatformOrigins(...)` says where each platform application answers:
+`https://<label>.qits.example.com`, the landing app at `https://qits.example.com`, or an object of
+the application's own. There is no default; a read or a link of this library without it fails with
+an error that names the provider. The sidebar is the project in scope and its repositories, on
+qits-projects; with nothing to draw the layout offers one link to `/`. A non-empty `[links]` input
+draws a flat list instead, and needs no origins.
 
 `provideQitsBuilds()` adds the pending-builds bolt beside the project picker: a popover of what
-qits-ci is building and what is queued, read from `/ci/api/runs/active` on qits-ci's own origin (`QitsAppLinks.apiOrigin`) when it opens and every five
+qits-ci is building and what is queued, read from `/ci/api/runs/active` on qits-ci's own origin (`QitsAppLinks.apiOrigin('ci')`) when it opens and every five
 seconds while it stays open — and nothing at all while it is closed. Each row links into the run on
 the ci host, and where qits-ci predicted the run's steps it draws them to scale as a segmented bar,
 filling against a local one-second clock with the time actually taken beside it. No provider, no

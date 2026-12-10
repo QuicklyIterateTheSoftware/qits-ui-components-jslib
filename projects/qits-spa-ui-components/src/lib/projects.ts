@@ -2,15 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import {
   DestroyRef,
   inject,
-  Injector,
   InjectionToken,
   makeEnvironmentProviders,
+  provideEnvironmentInitializer,
   signal,
   type EnvironmentProviders,
   type Signal,
 } from '@angular/core';
 
-import { afterApiOrigin, QitsAppLinks } from './app-links';
+import { QitsAppLinks } from './app-links';
+import { injectQitsPlatformOrigins } from './platform-origins';
 import { provideQitsRepositories } from './repositories';
 
 /**
@@ -35,9 +36,9 @@ export interface QitsProjectEntries {
 }
 
 /**
- * Where `QitsMainLayout` gets the projects its picker offers. The same three states
- * `QitsNavigationSource` has, for the same reason: one page load passes through nothing-yet, an
- * answer, and given-up, and the chrome draws each of them differently.
+ * Where `QitsMainLayout` gets the projects its picker offers. Three states, because one page load
+ * passes through nothing-yet, an answer, and given-up, and the chrome draws each of them
+ * differently.
  */
 export interface QitsProjectsSource {
   readonly projects: Signal<readonly QitsProject[] | undefined>;
@@ -55,20 +56,20 @@ export interface QitsProjectsSource {
 export const QITS_PROJECTS = new InjectionToken<QitsProjectsSource>('QITS_PROJECTS');
 
 /**
- * Where the projects are asked for: this path, on **qits-projects' own origin** — the
- * `applications.qits-projects.origin` the navigation serves (see `QitsAppLinks.apiOrigin`).
+ * Where the projects are asked for: this path, on **qits-projects' own origin** —
+ * `QITS_PLATFORM_ORIGINS.api('projects')` (see `QitsAppLinks.apiOrigin`).
  *
- * The edge routes an application's paths on its own host only, so from any other SPA this is a
- * cross-origin call: it waits for the navigation to say where qits-projects is, and the app's `qitsBearerInterceptor` (`@qits/angular`) signs it with the bearer. A SPA asking *its own* backend for projects would be asking a
- * service that does not own them.
+ * Every application answers on its own host only, so from any other SPA this is a cross-origin
+ * call, which the app's `qitsBearerInterceptor` (`@qits/angular`) signs with the bearer. A SPA
+ * asking *its own* backend for projects would be asking a service that does not own them.
  */
 export const QITS_PROJECTS_URL = '/projects/api/projects';
 
 /**
  * The project list as qits-projects sees it: one request, at startup, for the life of the app.
  *
- * Deliberately no rxjs import, for the reason `HttpNavigationSource` gives — `Observable` appears
- * only as an inferred type, types are erased, and this package keeps its three peer dependencies.
+ * Deliberately no rxjs import: `Observable` appears only as an inferred type, types are erased, and
+ * this package keeps its three peer dependencies.
  */
 class HttpProjectsSource implements QitsProjectsSource {
   private readonly answered = signal<readonly QitsProject[] | undefined>(undefined);
@@ -78,36 +79,24 @@ class HttpProjectsSource implements QitsProjectsSource {
   readonly failed: Signal<boolean> = this.gaveUp.asReadonly();
 
   /**
-   * `url` given is used exactly as given; left unsaid, the read waits for qits-projects' origin
-   * and goes to {@link QITS_PROJECTS_URL} there.
+   * `url` given is used exactly as given; left unsaid, the read goes to {@link QITS_PROJECTS_URL}
+   * on qits-projects' origin.
    */
   constructor(url: string | undefined) {
     // Constructed from a `useFactory`, which runs inside an injection context — that is what makes
     // these `inject()` calls legal from a plain class the injector never sees.
     const http = inject(HttpClient);
-    let cancel: (() => void) | undefined;
-    const ask = (target: string) => {
-      const subscription = http.get<QitsProjectEntries>(target).subscribe({
-        next: (body) => this.answered.set((body?.entries ?? []).map((entry) => entry.project)),
-        // A list that could not be fetched is not a failed application: every page still
-        // renders, the chrome just cannot say which projects there are. The layout draws that.
-        error: () => {
-          this.answered.set([]);
-          this.gaveUp.set(true);
-        },
-      });
-      cancel = () => subscription.unsubscribe();
-    };
-    if (url !== undefined) {
-      ask(url);
-    } else {
-      const links = inject(QitsAppLinks);
-      const waiting = afterApiOrigin(links, 'qits-projects', inject(Injector), () =>
-        ask(links.apiUrl('qits-projects', QITS_PROJECTS_URL) ?? QITS_PROJECTS_URL),
-      );
-      cancel ??= waiting;
-    }
-    inject(DestroyRef).onDestroy(() => cancel?.());
+    const target = url ?? inject(QitsAppLinks).apiUrl('projects', QITS_PROJECTS_URL);
+    const subscription = http.get<QitsProjectEntries>(target).subscribe({
+      next: (body) => this.answered.set((body?.entries ?? []).map((entry) => entry.project)),
+      // A list that could not be fetched is not a failed application: every page still
+      // renders, the chrome just cannot say which projects there are. The layout draws that.
+      error: () => {
+        this.answered.set([]);
+        this.gaveUp.set(true);
+      },
+    });
+    inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
   }
 }
 
@@ -115,9 +104,9 @@ class HttpProjectsSource implements QitsProjectsSource {
  * Put the project picker in the chrome's top-left slot, filled from qits-projects.
  *
  * **Requires `provideHttpClient()`** in the same application config; this issues one `GET` and owns
- * nothing else. The read goes to qits-projects' own origin once `provideQitsNavigation()` has said
- * where that is, and waits until it has. Pass `url` only to point somewhere else — a fixture, a dev
- * proxy prefix — and it is used exactly as given, with no wait.
+ * nothing else. The read goes to qits-projects' own origin from `provideQitsPlatformOrigins(...)`;
+ * without those origins the application fails at startup. Pass `url` only to point the project list
+ * somewhere else — a fixture, a dev proxy prefix — and it is used exactly as given.
  *
  * It also installs `QITS_REPOSITORIES`, the repositories of whatever project is in scope: the two
  * reads belong together because the second is only ever about a project from the first. **Which**
@@ -126,7 +115,8 @@ class HttpProjectsSource implements QitsProjectsSource {
  *
  * ```ts
  * bootstrapApplication(App, {
- *   providers: [provideHttpClient(), provideRouter(routes), provideQitsNavigation(),
+ *   providers: [provideHttpClient(), provideRouter(routes),
+ *               provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' }),
  *               provideQitsProjects(), provideQitsScope('repository')],
  * });
  * ```
@@ -135,6 +125,9 @@ export function provideQitsProjects(options?: { readonly url?: string }): Enviro
   return makeEnvironmentProviders([
     { provide: QITS_PROJECTS, useFactory: () => new HttpProjectsSource(options?.url) },
     provideQitsRepositories(),
+    // The origins are checked at startup, not at the first read: a missing provider is an error.
+    // Also with `url` given: the repositories read beside it still goes to qits-projects' origin.
+    provideEnvironmentInitializer(() => injectQitsPlatformOrigins()),
   ]);
 }
 

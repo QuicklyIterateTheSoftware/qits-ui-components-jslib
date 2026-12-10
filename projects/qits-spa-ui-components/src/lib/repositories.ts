@@ -5,7 +5,6 @@ import {
   inject,
   Injectable,
   InjectionToken,
-  Injector,
   makeEnvironmentProviders,
   PendingTasks,
   signal,
@@ -13,7 +12,7 @@ import {
   type EnvironmentProviders,
   type Signal,
 } from '@angular/core';
-import { afterApiOrigin, QitsAppLinks } from './app-links';
+import { QitsAppLinks } from './app-links';
 import { QITS_SCOPE, type QitsCategory } from './scope';
 
 /** One repository, as the chrome needs it: an id, the name URLs spell, and the group it draws in. */
@@ -83,7 +82,7 @@ export const QITS_REPOSITORIES = new InjectionToken<QitsRepositoriesSource>('QIT
 
 /**
  * Where a project's repositories are asked for: under this path, on **qits-projects' own origin**
- * (`QitsAppLinks.apiOrigin('qits-projects')`), signed in with the bearer the app's
+ * (`QitsAppLinks.apiOrigin('projects')`), signed in with the bearer the app's
  * `qitsBearerInterceptor` (`@qits/angular`) adds — the same arrangement as the project list. The project **id** goes in the path: ids are what the
  * service resolves, slugs are what URLs say.
  */
@@ -91,7 +90,7 @@ export const QITS_REPOSITORIES_URL = '/projects/api/projects';
 
 /**
  * `provideQitsRepositories({ url })`'s `url`, for {@link QitsProjectRepositoryLookup} to ask under
- * the same base the scoped source does. Internal: unset, both wait for qits-projects' origin.
+ * the same base the scoped source does. Internal: unset, both ask qits-projects' origin.
  */
 const QITS_REPOSITORIES_BASE = new InjectionToken<string>('QITS_REPOSITORIES_BASE');
 
@@ -145,20 +144,16 @@ class HttpRepositoriesSource implements QitsRepositoriesSource {
   private cancel: (() => void) | undefined = undefined;
 
   /**
-   * `base` given is used exactly as given; left unsaid, each read waits for qits-projects' origin
-   * and goes under {@link QITS_REPOSITORIES_URL} there.
+   * `base` given is used exactly as given; left unsaid, each read goes under
+   * {@link QITS_REPOSITORIES_URL} on qits-projects' origin.
    */
   constructor(base: string | undefined) {
     const http = inject(HttpClient);
     const scope = inject(QITS_SCOPE, { optional: true });
-    const links = base === undefined ? inject(QitsAppLinks) : undefined;
+    const root = base ?? inject(QitsAppLinks).apiUrl('projects', QITS_REPOSITORIES_URL);
 
     effect(() => {
       const projectId = scope?.projectId();
-      // Until the navigation says where qits-projects is there is nowhere to ask, and nothing is
-      // recorded as asked — the effect runs again the moment the answer lands.
-      const root = base ?? links?.apiUrl('qits-projects', QITS_REPOSITORIES_URL);
-      if (root === undefined) return;
       if (projectId === this.asked) return;
       this.asked = projectId;
       this.cancel?.();
@@ -214,8 +209,7 @@ export interface QitsProjectRepositories {
  * the project in scope — or with no project in scope at all, like qits-ci's `/runs/<id>`.
  *
  * <p>The same door and the same mapping as `QITS_REPOSITORIES`' own read: `GET
- * {@link QITS_REPOSITORIES_URL}/{projectId}/repositories` on qits-projects' origin, waiting for the
- * navigation to state it, with the bearer. One request per project for the life of the
+ * {@link QITS_REPOSITORIES_URL}/{projectId}/repositories` on qits-projects' origin, with the bearer. One request per project for the life of the
  * application; a failed read is not kept, so the next ask tries again. Each read is a pending task,
  * so `whenStable()` waits for it.
  *
@@ -226,7 +220,6 @@ export interface QitsProjectRepositories {
 export class QitsProjectRepositoryLookup {
   private readonly http = inject(HttpClient);
   private readonly links = inject(QitsAppLinks);
-  private readonly injector = inject(Injector);
   private readonly pending = inject(PendingTasks);
   private readonly base = inject(QITS_REPOSITORIES_BASE, { optional: true }) ?? undefined;
   private readonly cache = new Map<string, Signal<QitsProjectRepositories>>();
@@ -254,13 +247,7 @@ export class QitsProjectRepositoryLookup {
             done();
           },
         });
-      if (this.base !== undefined) {
-        ask(this.base);
-        return;
-      }
-      afterApiOrigin(this.links, 'qits-projects', this.injector, () =>
-        ask(this.links.apiUrl('qits-projects', QITS_REPOSITORIES_URL) ?? QITS_REPOSITORIES_URL),
-      );
+      ask(this.base ?? this.links.apiUrl('projects', QITS_REPOSITORIES_URL));
     });
     return state.asReadonly();
   }

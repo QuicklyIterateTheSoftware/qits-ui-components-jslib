@@ -4,13 +4,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   input,
-  signal,
   type EnvironmentProviders,
   type Provider,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
-import { QITS_NAVIGATION, toNavTree, type QitsNavTree } from './navigation';
+import { provideQitsPlatformOrigins } from './platform-origins';
 import {
   provideQitsReportKind,
   provideQitsStandardReportKinds,
@@ -23,7 +22,7 @@ import {
 import { QitsRunReports, qitsReportKindFor } from './run-reports';
 
 const CI = 'https://ci.qits.example';
-const ORIGINS = { slots: {}, applications: { 'qits-ci': { origin: CI } } };
+const ORIGINS = provideQitsPlatformOrigins({ platformDomain: 'qits.example' });
 const RUNS = `${CI}/ci/api/runs`;
 
 function summary(overrides: Partial<QitsReportSummary> = {}): QitsReportSummary {
@@ -76,20 +75,11 @@ class PactReport {
 }
 
 describe('QitsRunReports', () => {
-  let tree: ReturnType<typeof signal<QitsNavTree | undefined>>;
-
   function setup(
     providers: (Provider | EnvironmentProviders)[] = [provideQitsStandardReportKinds()],
-    answered = true,
   ): ComponentFixture<QitsRunReports> {
-    tree = signal<QitsNavTree | undefined>(answered ? toNavTree(ORIGINS) : undefined);
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: QITS_NAVIGATION, useValue: { tree, failed: signal(false) } },
-        ...providers,
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), ORIGINS, ...providers],
     });
     const fixture = TestBed.createComponent(QitsRunReports);
     fixture.componentRef.setInput('runId', 'run-1');
@@ -121,16 +111,6 @@ describe('QitsRunReports', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBe(false);
     request.flush(runReports([]));
-  });
-
-  it('asks nothing until the navigation says where qits-ci is', () => {
-    const fixture = setup(undefined, false);
-    http().expectNone(() => true);
-    tree.set(toNavTree(ORIGINS));
-    TestBed.tick();
-    http().expectOne(`${RUNS}/run-1/reports`).flush(runReports([]));
-    fixture.detectChanges();
-    expect(text(fixture)).toContain('Not reported.');
   });
 
   it('makes no request when the runId is bound again unchanged, and one when it changes', () => {
@@ -365,14 +345,7 @@ describe('QitsRunReports', () => {
 describe('QitsReportsClient', () => {
   it('reads the baseline and its reports on qits-ci’s origin, without the cookie', () => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        {
-          provide: QITS_NAVIGATION,
-          useValue: { tree: signal(toNavTree(ORIGINS)), failed: signal(false) },
-        },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), ORIGINS],
     });
     const client = TestBed.inject(QitsReportsClient);
     const http = TestBed.inject(HttpTestingController);
@@ -393,9 +366,20 @@ describe('QitsReportsClient', () => {
     http.verify();
   });
 
-  it('goes same-origin, still without the cookie, where no navigation is provided', () => {
+  it('fails without the platform origins, and names the provider', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    expect(() => TestBed.inject(QitsReportsClient)).toThrow(/provideQitsPlatformOrigins/);
+  });
+
+  it('goes same-origin, still without the cookie, where the origins say so', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideQitsPlatformOrigins({ api: () => '', page: () => '' }),
+      ],
     });
     TestBed.inject(QitsReportsClient).report('run-1', 'r-1').subscribe();
     const request = TestBed.inject(HttpTestingController).expectOne(

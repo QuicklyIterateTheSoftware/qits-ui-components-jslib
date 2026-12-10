@@ -7,26 +7,14 @@ export { QITS_THEME_DEFAULTS } from './lib/theme-defaults';
 export { QitsPicker } from './lib/picker';
 export type { QitsPickerOption } from './lib/picker';
 export { QitsMainLayout } from './lib/main-layout';
+export type { QitsNavLink } from './lib/main-layout';
 export {
-  provideQitsNavigation,
-  provideQitsNavigationLinks,
-  provideQitsNavigationTree,
-  QITS_NAV_SLOTS,
-  QITS_NAVIGATION,
-  QITS_NAVIGATION_URL,
-  toNavTree,
-} from './lib/navigation';
-export type {
-  QitsAppExposure,
-  QitsNavApplication,
-  QitsNavEntry,
-  QitsNavEntryBody,
-  QitsNavigation,
-  QitsNavigationSource,
-  QitsNavLink,
-  QitsNavSlot,
-  QitsNavTree,
-} from './lib/navigation';
+  injectQitsPlatformOrigins,
+  provideQitsPlatformOrigins,
+  QITS_PLATFORM_ORIGINS,
+  qitsDomainOrigins,
+} from './lib/platform-origins';
+export type { QitsPlatformApp, QitsPlatformOrigins } from './lib/platform-origins';
 export {
   provideQitsBuilds,
   provideQitsBuildList,
@@ -88,12 +76,7 @@ export {
   UrlScope,
 } from './lib/scope';
 export type { QitsCategory, QitsRouting, QitsScope, QitsScopeSource } from './lib/scope';
-export {
-  QitsAppLinks,
-  QITS_BROWSER_ORIGIN,
-  QITS_GITHOST_HOST,
-  QITS_PRIVATE_APP_HINT,
-} from './lib/app-links';
+export { QitsAppLinks, QITS_BROWSER_ORIGIN, QITS_PRIVATE_APP_HINT } from './lib/app-links';
 export { QitsDiffViewer } from './lib/diff-viewer';
 export { QitsChangeTree } from './lib/change-tree';
 export {

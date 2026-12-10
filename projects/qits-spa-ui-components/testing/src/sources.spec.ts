@@ -11,13 +11,13 @@ describe('withoutComments', () => {
       '/* nor QitsSourceFiles */',
       "const url = 'https://example.test/x'; // QitsRepositoryRawClient",
       'const template = `<qits-run-reports [runId]="id" /> // kept: inside a literal`;',
-      'const s = "a \\" quote"; provideQitsNavigation();',
+      'const s = "a \\" quote"; provideQitsProjects();',
     ].join('\n');
     const kept = withoutComments(code, false);
     expect(kept).not.toMatch(/provideQitsBuilds|QitsSourceFiles|QitsRepositoryRawClient/);
     expect(kept).toContain("'https://example.test/x'");
     expect(kept).toContain('<qits-run-reports [runId]="id" /> // kept: inside a literal');
-    expect(kept).toContain('provideQitsNavigation();');
+    expect(kept).toContain('provideQitsProjects();');
   });
 
   it('drops a template comment', () => {
