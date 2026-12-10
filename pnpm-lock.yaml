@@ -60,8 +60,8 @@ importers:
         specifier: 2026.1207.182220
         version: 2026.1207.182220(34f714eec35d44626ad04a0c6549402a)
       '@qits/ci-golden-masters':
-        specifier: 2026.1207.230502
-        version: 2026.1207.230502
+        specifier: 2026.1210.142431
+        version: 2026.1210.142431
       '@qits/githost-golden-masters':
         specifier: 2026.1209.223215
         version: 2026.1209.223215
@@ -2110,8 +2110,8 @@ packages:
       yaml:
         optional: true
 
-  '@qits/ci-golden-masters@2026.1207.230502':
-    resolution: {integrity: sha512-OkgqMcFHg07RoymhS38XuRTp2A6/8kXAteDwZgh/qKOVda8HLqConH+hE3OotQa2jz6xrZk7uUEe8UU7HRvfbQ==}
+  '@qits/ci-golden-masters@2026.1210.142431':
+    resolution: {integrity: sha512-jpXkPOzokTbT97HUNvUjcwYMmgRzujt9mpfCk2jnZgwu3g7Qheyk3VpJp4OleOBe/Jnp23K8wH/QIyE7/YIubQ==}
 
   '@qits/githost-golden-masters@2026.1209.223215':
     resolution: {integrity: sha512-AoaRAWHrchfVR+g/QE6i3r44EPCDTMI2SAGOFdjgNlSdnQph5D1y2wbP+pUZDTvUaF6Rzk7St/aNwhFmyTEjUA==}
@@ -4664,6 +4664,7 @@ packages:
   ng-packagr@21.2.5:
     resolution: {integrity: sha512-WGF4DK6nOE3xKPj8miC3lw6I66n1wdBhnMl25zMExqFmzRk9jABwFj3eycellTiH4t4x+yHnuxS/im9DLTa9cg==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    deprecated: This package is deprecated. Use the Angular CLI library builder (@angular/build:library) instead.
     hasBin: true
     peerDependencies:
       '@angular/compiler-cli': ^21.0.0 || ^21.2.0-next
@@ -7624,7 +7625,7 @@ snapshots:
       - supports-color
       - zone.js
 
-  '@qits/ci-golden-masters@2026.1207.230502': {}
+  '@qits/ci-golden-masters@2026.1210.142431': {}
 
   '@qits/githost-golden-masters@2026.1209.223215': {}
 
