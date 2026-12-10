@@ -66,11 +66,11 @@ importers:
         specifier: 2026.1207.2839
         version: 2026.1207.2839
       '@qits/githost-golden-masters':
-        specifier: 2026.1208.101250
-        version: 2026.1208.101250
+        specifier: 2026.1209.223215
+        version: 2026.1209.223215
       '@qits/projects-golden-masters':
-        specifier: 2026.1208.165518
-        version: 2026.1208.165518
+        specifier: 2026.1209.200940
+        version: 2026.1209.200940
       '@storybook/addon-a11y':
         specifier: ^10.5.5
         version: 10.5.5(storybook@10.5.5(@types/react@19.2.18)(prettier@3.9.6)(react@19.2.8))
@@ -2119,11 +2119,11 @@ packages:
   '@qits/edge-golden-masters@2026.1207.2839':
     resolution: {integrity: sha512-O2AJMVY4LIcMj/ICzIxMF+ZF8iMpzdcudUbqHSSavoG9sg8fVilJL/lIK0jN9oZo9vMACxvNljXGHJ9T/VBATg==}
 
-  '@qits/githost-golden-masters@2026.1208.101250':
-    resolution: {integrity: sha512-2fO5HWCMR3KCIZW23foIGCKI4Mo8SgqUN6BTT96KVV/Gqn/+CARgzFNlNsL3azRrrWY12WO0sT8/bU4umbuL2Q==}
+  '@qits/githost-golden-masters@2026.1209.223215':
+    resolution: {integrity: sha512-AoaRAWHrchfVR+g/QE6i3r44EPCDTMI2SAGOFdjgNlSdnQph5D1y2wbP+pUZDTvUaF6Rzk7St/aNwhFmyTEjUA==}
 
-  '@qits/projects-golden-masters@2026.1208.165518':
-    resolution: {integrity: sha512-stsR95FvovFAhlcQROdPE9+iPyTD/wxjsBCQahG4eMmeGwAxbiYBqUEKtKjMPH9LAUXEmMFhJUCz1n4aGjQX2w==}
+  '@qits/projects-golden-masters@2026.1209.200940':
+    resolution: {integrity: sha512-VcoQDYo+3ExCWRYS1qrBU3/vc1J71ty3KE/T1qsEqH+ubWuFGJ96GvuY2P5MFOvx9hZSLOTzVwDiwk/VXJb4mQ==}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     resolution: {integrity: sha512-vRq9f4NzvbdZavhQbjkJBx7rRebDKYR9zHfO/Wg486+I7bSecdUapzCm5cyXoK+LHokTxgSq7A5baAXUZkIz0w==}
@@ -7634,9 +7634,9 @@ snapshots:
 
   '@qits/edge-golden-masters@2026.1207.2839': {}
 
-  '@qits/githost-golden-masters@2026.1208.101250': {}
+  '@qits/githost-golden-masters@2026.1209.223215': {}
 
-  '@qits/projects-golden-masters@2026.1208.165518': {}
+  '@qits/projects-golden-masters@2026.1209.200940': {}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     optional: true
