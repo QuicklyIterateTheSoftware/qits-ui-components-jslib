@@ -63,8 +63,8 @@ importers:
         specifier: 2026.1210.142431
         version: 2026.1210.142431
       '@qits/githost-golden-masters':
-        specifier: 2026.1209.223215
-        version: 2026.1209.223215
+        specifier: 2026.1210.192612
+        version: 2026.1210.192612
       '@qits/projects-golden-masters':
         specifier: 2026.1209.200940
         version: 2026.1209.200940
@@ -2113,8 +2113,8 @@ packages:
   '@qits/ci-golden-masters@2026.1210.142431':
     resolution: {integrity: sha512-jpXkPOzokTbT97HUNvUjcwYMmgRzujt9mpfCk2jnZgwu3g7Qheyk3VpJp4OleOBe/Jnp23K8wH/QIyE7/YIubQ==}
 
-  '@qits/githost-golden-masters@2026.1209.223215':
-    resolution: {integrity: sha512-AoaRAWHrchfVR+g/QE6i3r44EPCDTMI2SAGOFdjgNlSdnQph5D1y2wbP+pUZDTvUaF6Rzk7St/aNwhFmyTEjUA==}
+  '@qits/githost-golden-masters@2026.1210.192612':
+    resolution: {integrity: sha512-u4io92a5CUt8E0YG7M+1KaN7I8TNqCJkiPCLqr3Ip9sx/DLgt9APixIKpyz8xMkamSG5aHcyr54xgmM9rEkDaA==}
 
   '@qits/projects-golden-masters@2026.1209.200940':
     resolution: {integrity: sha512-VcoQDYo+3ExCWRYS1qrBU3/vc1J71ty3KE/T1qsEqH+ubWuFGJ96GvuY2P5MFOvx9hZSLOTzVwDiwk/VXJb4mQ==}
@@ -7627,7 +7627,7 @@ snapshots:
 
   '@qits/ci-golden-masters@2026.1210.142431': {}
 
-  '@qits/githost-golden-masters@2026.1209.223215': {}
+  '@qits/githost-golden-masters@2026.1210.192612': {}
 
   '@qits/projects-golden-masters@2026.1209.200940': {}
 

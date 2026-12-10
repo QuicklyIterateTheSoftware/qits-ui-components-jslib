@@ -39,7 +39,7 @@
     "@pact-foundation/pact": "17.1.4",
     "@qits/angular": "2026.1207.182220",
     "@qits/ci-golden-masters": "2026.1210.142431",
-    "@qits/githost-golden-masters": "2026.1209.223215",
+    "@qits/githost-golden-masters": "2026.1210.192612",
     "@qits/projects-golden-masters": "2026.1209.200940",
     "@storybook/addon-a11y": "^10.5.5",
     "@storybook/addon-docs": "^10.5.5",
