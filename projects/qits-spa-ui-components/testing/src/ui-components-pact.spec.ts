@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import {
-  provideQitsBuilds,
   provideQitsPlatformOrigins,
   provideQitsProjects,
   provideQitsStandardReportKinds,
@@ -72,17 +71,16 @@ describe('uiComponentsFeatures', () => {
         provideHttpClient(withFetch()),
         ORIGINS,
         provideQitsProjects(),
-        provideQitsBuilds(),
         provideQitsStandardReportKinds(),
       ]),
-    ).toEqual(['PROJECTS', 'REPOSITORIES', 'ACTIVE_RUNS', 'SOURCE_FILE', 'RAW_FILE']);
+    ).toEqual(['PROJECTS', 'REPOSITORIES', 'SOURCE_FILE', 'RAW_FILE']);
   });
 
   it('counts a root-provided client where the sources use it, and a registration only where it resolves', () => {
-    source('run/run-page.html', '<qits-run-reports [runId]="id()" />');
-    source('app.config.ts', 'export const c = [provideQitsBuilds()];');
+    source('work/work-page.html', '<qits-work-ref [qualifiedId]="id()" />');
+    source('app.config.ts', 'export const c = [provideQitsProjects()];');
     const uses = uiComponentsSymbolUses(join(root, 'src/app'));
-    expect(uiComponentsFeatures([provideHttpClient()], uses)).toEqual(['RUN_REPORTS']);
+    expect(uiComponentsFeatures([provideHttpClient()], uses)).toEqual(['WORK_BRIEFS']);
   });
 });
 
@@ -124,20 +122,21 @@ describe('runUiComponentsPact', () => {
   });
 
   it('refuses a committed pact for a provider the consumer no longer calls', async () => {
-    source('app.config.ts', 'export const c = [provideQitsProjects()];');
-    const providers = [provideHttpClient(withFetch()), ORIGINS, provideQitsProjects()];
+    // Work briefs alone: a call to qits-projects-goservice, none to qits-githost-goservice.
+    source('work/work-page.html', '<qits-work-ref [qualifiedId]="id()" />');
+    const providers = [provideHttpClient(withFetch()), ORIGINS];
     process.env[SWITCH] = 'true';
     await run('qits-demo-frontend', providers);
     const stale = join(
       root,
       'pacts',
-      uiComponentsPactFile('qits-demo-frontend', 'qits-ci-service'),
+      uiComponentsPactFile('qits-demo-frontend', 'qits-githost-goservice'),
     );
     writeFileSync(stale, '{}');
     delete process.env[SWITCH];
 
     await expect(run('qits-demo-frontend', providers)).rejects.toThrow(
-      /no @qits\/ui-components call to qits-ci-service/,
+      /no @qits\/ui-components call to qits-githost-goservice/,
     );
     process.env[SWITCH] = 'true';
     await run('qits-demo-frontend', providers);
@@ -145,16 +144,16 @@ describe('runUiComponentsPact', () => {
   });
 
   it('fails when a source uses a calling symbol its pacts do not cover', async () => {
-    // Provided in a route, out of the config the helper boots: the bolt would ship unpacted.
+    // Provided in a route, out of the config the helper boots: the sidebar would ship unpacted.
     source(
       'app.routes.ts',
-      'export const routes = [{ path: "", providers: [provideQitsBuilds()] }];',
+      'export const routes = [{ path: "", providers: [provideQitsRepositories()] }];',
     );
     process.env[SWITCH] = 'true';
     await expect(
       run('qits-demo-frontend', [provideHttpClient(withFetch()), ORIGINS]),
     ).rejects.toThrow(
-      /app\.routes\.ts uses provideQitsBuilds, but no pact holds ACTIVE_RUNS \(qits-ci-service listActiveRuns\)/,
+      /app\.routes\.ts uses provideQitsRepositories, but no pact holds REPOSITORIES \(qits-githost-goservice listProjectRepositoryRecords\)/,
     );
     expect(existsSync(join(root, 'pacts'))).toBe(false);
   });

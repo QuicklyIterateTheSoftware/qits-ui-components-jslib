@@ -75,12 +75,6 @@ describe('@qits/ui-components/testing blocks', () => {
       'show-project-picker: listProjects',
       'show-work-brief: listProjectWorkBriefs',
     ]);
-    expect(descriptions('qits-ci-service')).toEqual([
-      'open-run-report: getRunReport',
-      'open-run-report: listRunBaselineReports',
-      'show-active-builds: listActiveRuns',
-      'show-run-reports: listRunReports',
-    ]);
     // The file and its three misses: one description, four provider states.
     expect(descriptions('qits-githost-goservice')).toEqual([
       'preview-failure-source: getRepositoryFile',
@@ -121,8 +115,6 @@ describe('@qits/ui-components/testing blocks', () => {
     const features: UiComponentsFeature[] = [
       'PROJECTS',
       'REPOSITORIES',
-      'ACTIVE_RUNS',
-      'RUN_REPORTS',
       'SOURCE_FILE',
       'RAW_FILE',
       'WORK_BRIEFS',

@@ -18,10 +18,9 @@
  * really does, never from a declaration:
  *
  * - it boots the consumer's own `appConfig` providers and counts a feature when its token resolves
- *   (`QITS_PROJECTS`, `QITS_BUILDS`, the code-preview failure insight and the
- *   screenshots report kind);
+ *   (`QITS_PROJECTS`, the code-preview failure insight and the screenshots report kind);
  * - a client the library provides in root counts when the consumer's sources use it
- *   (`<qits-run-reports`, `QitsReportsClient`, `QitsSourceFiles`, …);
+ *   (`QitsSourceFiles`, `<qits-work-ref`, …);
  * - it runs each feature's block (see `blocks.ts`) against its provider's mock server, and writes
  *   one pact per provider, `pacts/<consumer>_qits-ui-components-jslib_<provider>.json`, whose
  *   `consumer.name` is the consumer's repository;
@@ -39,8 +38,6 @@ import { TestBed } from '@angular/core/testing';
 import { PactV4 } from '@pact-foundation/pact';
 import { assertPactFile, type Via } from '@qits/angular/testing';
 import {
-  QITS_BUILDS,
-  QITS_EVENT_SOURCE,
   QITS_FAILURE_INSIGHTS,
   QITS_PROJECTS,
   QITS_REPORT_KINDS,
@@ -194,17 +191,11 @@ export function uiComponentsFeatures(
   const found = new Set<UiComponentsFeature>();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [
-      provideHttpClient(),
-      ...providers,
-      provideHttpClientTesting(),
-      { provide: QITS_EVENT_SOURCE, useValue: null },
-    ],
+    providers: [provideHttpClient(), ...providers, provideHttpClientTesting()],
   });
   try {
     if (TestBed.inject(QITS_PROJECTS, null)) found.add('PROJECTS').add('REPOSITORIES');
     if (TestBed.inject(QITS_REPOSITORIES, null)) found.add('REPOSITORIES');
-    if (TestBed.inject(QITS_BUILDS, null)) found.add('ACTIVE_RUNS');
     const insights = TestBed.inject(QITS_FAILURE_INSIGHTS, null) ?? [];
     if (insights.some((i) => i === QitsCodePreviewInsight || i.component === QitsCodePreview)) {
       found.add('SOURCE_FILE');

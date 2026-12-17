@@ -1,11 +1,6 @@
 /**
- * The two subtractions the chrome and the step track both do, in one place.
- *
- * <p>They lived as private helpers inside `main-layout.ts` while exactly one thing drew a duration.
- * A second one now does — {@link QitsStepProgress} — and the spelling of a span is the one thing
- * about it that must not drift: a reader sees `4m 12s` in the bolt, clicks the row, and has to see
- * `4m 12s` on qits-ci's run page. Two copies in one package is how that drift starts at home,
- * before it has even had the chance to start across repositories.
+ * The duration helpers the step track and the test-results view share, in one place, so the
+ * spelling of a span (`4m 12s`) cannot drift between them.
  */
 
 /** `value` held between `low` and `high`, both ends included. */
@@ -20,9 +15,9 @@ function pad(value: number): string {
 /**
  * `41s`, `4m 12s`, `1h 04m` — a span, at the precision worth reading at that length.
  *
- * A **copy** of qits-ci's own `formatElapsed`, character for character, rather than an import: this
- * package depends on no qits module, and a duration a reader sees in the bolt has to be the same
- * string they see on the run page they click through to. Copying is the policy; drifting is not.
+ * A **copy** of the platform's `formatElapsed`, character for character, rather than an import:
+ * this package depends on no qits module, and a duration must read the same everywhere a reader
+ * sees it. Copying is the policy; drifting is not.
  *
  * <p>Negative input is zero rather than a minus sign. Only two things produce one — a clock skewed
  * against the service's, and a step whose `startedAt` is a moment in this browser's future — and

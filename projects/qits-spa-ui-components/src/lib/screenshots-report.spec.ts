@@ -1,5 +1,4 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { of } from 'rxjs';
 
 import {
   CHANGED_NARROW,
@@ -23,12 +22,8 @@ import {
   provideQitsScreenshotsReportKind,
   provideQitsStandardReportKinds,
   QITS_REPORT_KINDS,
-  QitsReportsClient,
-  type QitsReport,
-  type QitsRunReportsDto,
 } from './reports';
 import { QitsRepositoryRawClient } from './repository-raw';
-import { QitsRunReports } from './run-reports';
 import { QITS_IMAGE_DECODER, type QitsImageDataLike } from './screenshot-diff';
 import { QITS_SCREENSHOTS_REPORT_KIND, QitsScreenshotsReport } from './screenshots-report';
 import { asScreenshotsPayload, QITS_SCREENSHOTS_KIND } from './screenshots-report.model';
@@ -416,41 +411,6 @@ describe('asScreenshotsPayload', () => {
 });
 
 describe('the screenshots registration', () => {
-  const run: QitsRunReportsDto = {
-    runId: 'run-1',
-    commitSha: SCREENSHOTS_HEAD_SHA,
-    releaseRequestId: 'rr-1',
-    baseline: screenshotsContext().baseline,
-    reports: [],
-  };
-
-  function setup(report: QitsReport): {
-    fixture: ComponentFixture<QitsRunReports>;
-    raw: ReturnType<typeof vi.fn>;
-  } {
-    const raw = vi.fn(async () => new Blob(['png']));
-    TestBed.configureTestingModule({
-      providers: [
-        provideQitsStandardReportKinds(),
-        {
-          provide: QitsReportsClient,
-          useValue: {
-            origin: () => of(''),
-            runReports: () =>
-              of({ ...run, reports: [{ ...report, payload: undefined } as QitsReport] }),
-            report: () => of(report),
-            baselineReports: () => of([]),
-          } satisfies Partial<QitsReportsClient>,
-        },
-        { provide: QitsRepositoryRawClient, useValue: { raw } },
-      ],
-    });
-    const fixture = TestBed.createComponent(QitsRunReports);
-    fixture.componentRef.setInput('runId', 'run-1');
-    fixture.detectChanges();
-    return { fixture, raw };
-  }
-
   it('is screenshots v1, titled Screenshots, and among the standard kinds', () => {
     expect(QITS_SCREENSHOTS_KIND).toBe('screenshots');
     expect(QITS_SCREENSHOTS_REPORT_KIND).toEqual({
@@ -470,33 +430,5 @@ describe('the screenshots registration', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideQitsScreenshotsReportKind()] });
     expect(TestBed.inject(QITS_REPORT_KINDS)).toEqual([QITS_SCREENSHOTS_REPORT_KIND]);
-  });
-
-  it('is drawn by <qits-run-reports> through its outlet, and reads no image until a row opens', async () => {
-    const report = {
-      ...EVERY_STATUS.report,
-      highlights: [
-        {
-          severity: 'info',
-          text: '2 new, 3 changed, 2 removed screenshots',
-          metric: 'screenshots.changes',
-          value: 7,
-          delta: null,
-        },
-      ],
-    };
-    const { fixture, raw } = setup(report);
-    expect(text(fixture, 'section.report[data-kind="screenshots"] .toggle')).toContain(
-      'Screenshots',
-    );
-    click(fixture, 'section.report[data-kind="screenshots"] .toggle');
-    await settle(fixture);
-    expect(has(fixture, 'qits-screenshots-report')).toBe(true);
-    expect(texts(fixture, 'qits-screenshots-report .group-title')).toEqual([
-      'New 2',
-      'Changed 3',
-      'Removed 2',
-    ]);
-    expect(raw).not.toHaveBeenCalled();
   });
 });

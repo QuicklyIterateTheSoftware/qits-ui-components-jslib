@@ -1,6 +1,5 @@
 import { signal, type Provider } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { of } from 'rxjs';
 
 import { QITS_CONTRACTS_REPORT_KIND, QitsContractsReport } from './contracts-report';
 import {
@@ -16,13 +15,7 @@ import {
   type ContractsState,
 } from './fixtures/contracts/contracts-states';
 import { QITS_PLATFORM_ORIGINS, qitsDomainOrigins } from './platform-origins';
-import {
-  provideQitsStandardReportKinds,
-  QITS_REPORT_KINDS,
-  QitsReportsClient,
-  type QitsRunReportsDto,
-} from './reports';
-import { QitsRunReports } from './run-reports';
+import { provideQitsStandardReportKinds, QITS_REPORT_KINDS } from './reports';
 import { QITS_SCOPE, type QitsScope } from './scope';
 
 function clean(value: string | null | undefined): string {
@@ -367,38 +360,5 @@ describe('the contracts registration', () => {
       'screenshots',
     ]);
     expect(kinds.find((kind) => kind.kind === 'contracts')).toBe(QITS_CONTRACTS_REPORT_KIND);
-  });
-
-  it('is drawn by <qits-run-reports> through its outlet, with no other change', () => {
-    const run: QitsRunReportsDto = {
-      runId: 'run-1',
-      commitSha: '3f9c2e1a7b5d',
-      releaseRequestId: 'rr-1',
-      baseline: contractsContext(true).baseline,
-      reports: [{ ...FULL_DIFF.report, highlights: [] }],
-    };
-    const client: Partial<QitsReportsClient> = {
-      origin: () => of(''),
-      runReports: () => of(run),
-      report: () => of(FULL_DIFF.report),
-      baselineReports: () => of([FULL_DIFF.baseline!]),
-    };
-    TestBed.configureTestingModule({
-      providers: [
-        provideQitsStandardReportKinds(),
-        { provide: QitsReportsClient, useValue: client },
-      ],
-    });
-    const fixture = TestBed.createComponent(QitsRunReports);
-    fixture.componentRef.setInput('runId', 'run-1');
-    fixture.detectChanges();
-    expect(text(fixture, 'section.report[data-kind="contracts"] .toggle')).toContain('Contracts');
-
-    click(fixture, 'section.report[data-kind="contracts"] .toggle');
-    expect(has(fixture, 'qits-contracts-report')).toBe(true);
-    expect(texts(fixture, 'qits-contracts-report .new .new-pair')).toEqual([
-      'consumer qits-fx-service → qits-events-service',
-      'provider qits-workspaces-service → qits-fx-service',
-    ]);
   });
 });

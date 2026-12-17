@@ -5,8 +5,7 @@
  * golden-master index declares.
  *
  * The payload type is `QitsContractsPayload` rather than `QitsContractsReport` because that name
- * is the component that draws it — a type and a class cannot share one export, the same reason
- * qits-990 named `QitsRunReportsDto`.
+ * is the component that draws it — a type and a class cannot share one export.
  */
 
 /** The `contracts` kind's wire name. */

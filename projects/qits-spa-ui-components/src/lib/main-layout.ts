@@ -3,9 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   DOCUMENT,
-  ElementRef,
   inject,
   Injector,
   input,
@@ -14,16 +12,11 @@ import {
 import { RouterOutlet } from '@angular/router';
 
 import { QitsAppLinks } from './app-links';
-import { QitsBadge } from './badge';
-import { buildConfigName, QITS_BUILDS, QITS_BUILD_RUNNING, type QitsBuild } from './builds';
-import { formatElapsed, instantMs } from './duration';
 import { QitsNavSubmenuSlot } from './nav-submenu';
 import { QitsPicker, type QitsPickerOption } from './picker';
-import { QITS_PLATFORM_ORIGINS } from './platform-origins';
 import { QITS_PROJECTS } from './projects';
 import { QITS_REPOSITORIES, type QitsRepository } from './repositories';
 import { QITS_CATEGORIES, QITS_SCOPE, scopeGroup, type QitsScope } from './scope';
-import { QitsStepProgress, type QitsStepProgressStep } from './step-progress';
 import { QITS_THEME_DEFAULTS } from './theme-defaults';
 
 /** `/ci` and `/ci/` name the same application; comparing normalised paths keeps the match honest. */
@@ -36,73 +29,6 @@ function toDirectoryPath(href: string): string {
 export interface QitsNavLink {
   readonly label: string;
   readonly href: string;
-}
-
-/**
- * How often the panel's own clock moves while it is open. A second, because it counts seconds.
- *
- * <p>Deliberately not shared with `QITS_STEP_PROGRESS_TICK_MS`, which is the same number for
- * a different clock: this one is the row's bare elapsed and runs while the *panel* is open, that
- * one is the step track's and runs while a *step* is in flight. Two lifecycles that happen to
- * agree on a period are not one constant.
- */
-const QITS_BUILD_TICK_MS = 1000;
-
-/** One line of the pending-builds panel: a run, reduced to what a header affordance can show. */
-interface QitsBuildRow {
-  readonly id: string;
-  readonly repoName: string;
-  readonly branch: string;
-  readonly status: string;
-  /** The pipeline file's name alone — the directories are the same for every run on the platform. */
-  readonly config: string;
-  readonly running: boolean;
-  /**
-   * Where the run itself lives in qits-ci, or `undefined` where the platform serves no ci host and
-   * there is no address this library can honestly spell.
-   */
-  readonly href?: string;
-  /**
-   * The run's steps for {@link QitsStepProgress}, or `undefined` where qits-ci predicted nothing
-   * and there is therefore no track to draw at all.
-   */
-  readonly steps?: readonly QitsStepProgressStep[];
-  /** How long it has actually taken so far, already formatted. */
-  readonly elapsed: string;
-}
-
-/**
- * A run's planned steps, as the segmented track wants them: one entry per predicted step, with the
- * real instants of the step that actually ran at that index.
- *
- * <p><b>The timings are matched by `stepIndex`, never by array position.</b> qits-ci persists a
- * step as it ends, so mid-run `run.steps` is shorter than the pipeline and its second element is
- * the second step that *finished*, not the second step there is. Zipping the two arrays would
- * attribute one step's duration to another and would do it most wrongly exactly while somebody is
- * watching — which is the failure this whole component exists to stop.
- *
- * <p>`live` supplies the step in flight, which is in no persisted entry yet for that same reason.
- *
- * <p>Where the listing carries neither — an older qits-ci, which dropped both fields — every entry
- * comes out unstarted and the panel draws a track of empty bubbles showing only what the run is
- * expected to do. That is the honest reading of an answer that states a shape and no progress, and
- * it is strictly better than the bar it replaces, which filled against a total it could not place.
- */
-function toProgressSteps(run: QitsBuild): readonly QitsStepProgressStep[] | undefined {
-  const expected = run.expectedStepDurationsMillis;
-  if (!expected || expected.length === 0) return undefined;
-  const byIndex = new Map((run.steps ?? []).map((step) => [step.stepIndex, step]));
-  return expected.map((expectedMillis, stepIndex) => {
-    const recorded = byIndex.get(stepIndex);
-    const live = run.live?.stepIndex === stepIndex ? run.live : undefined;
-    return {
-      expectedMillis,
-      // The persisted instant first where there is one: `live` is only ever about the step that
-      // has not been written down yet, and a stale pointer must not reopen a finished step.
-      startedAt: recorded?.startedAt ?? live?.startedAt,
-      finishedAt: recorded?.finishedAt,
-    };
-  });
 }
 
 /** One line of the sidebar. Headings and notes are rows too, so the order is stated in one list. */
@@ -147,23 +73,6 @@ interface QitsNavRow {
  * not a filter inside one of them. An app that provides no `QITS_PROJECTS` still gets `brand()`
  * there, which is what keeps this a slot rather than a requirement.
  *
- * **Beside it, the pending-builds bolt**, where an app provides `QITS_BUILDS` — and the bolt is an
- * affordance in its own right before it is the handle of a popover. It goes **amber while anything
- * is building**, with a small red count of what has not started yet at its corner; a grey-filled
- * bolt is the answer "we asked, and nothing is building"; and a read that failed draws it
- * **hollow**, because a confident grey would be a claim this chrome is in no position to make. The
- * `aria-label` says the same thing in words — the fill and the badge reach nobody who cannot see
- * them.
- *
- * <p>Behind it, the popover: what qits-ci is building and what is waiting for a worker, refreshed
- * every few seconds while it stays open. It is a glance, not a page — four facts a row, and the row
- * itself is the way into the run in qits-ci. Under the facts, where qits-ci predicted the run's
- * steps, the expected shape of it as a segmented bar filling against a local clock, with what it has
- * actually taken so far beside it. Nothing ticks while it is shut and nothing is polled at the
- * panel's rate, but the count itself stays current — see {@link QitsBuildsSource} — and a `/ci`
- * that cannot be reached is a hollow bolt and one quiet line inside the panel, rather than anything
- * the layout notices.
- *
  * ## How a row gets into the sidebar
  *
  * `sidebar()` below builds the rows: Project and "Project setup" for the project in scope, then
@@ -177,14 +86,7 @@ interface QitsNavRow {
 @Component({
   selector: 'qits-main-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, NgTemplateOutlet, QitsPicker, QitsBadge, QitsStepProgress],
-  // The two ways out of an open popover that are not the button itself. Both are on the document
-  // because both are about something happening *outside* the panel, and both are cheap: they read
-  // one signal and stop while it is closed, which is nearly always.
-  host: {
-    '(document:click)': 'onDocumentClick($event)',
-    '(document:keydown.escape)': 'onEscape()',
-  },
+  imports: [RouterOutlet, NgTemplateOutlet, QitsPicker],
   template: `
     <div class="qits-layout">
       <header class="qits-layout-bar">
@@ -220,98 +122,6 @@ interface QitsNavRow {
           </div>
         } @else {
           <span class="qits-layout-brand">{{ brand() }}</span>
-        }
-
-        @if (hasBuilds) {
-          <div class="qits-layout-builds">
-            <button
-              type="button"
-              class="qits-layout-builds-toggle"
-              [class.qits-layout-builds-toggle-open]="buildsOpen()"
-              [attr.aria-label]="buildsLabel()"
-              aria-controls="qits-layout-builds-panel"
-              [attr.aria-expanded]="buildsOpen()"
-              (click)="toggleBuilds()"
-            >
-              <svg
-                class="qits-layout-bolt"
-                [class.qits-layout-bolt-busy]="buildsBusy()"
-                [class.qits-layout-bolt-unknown]="buildsFailed()"
-                viewBox="0 0 12 16"
-                aria-hidden="true"
-              >
-                <path d="M7.5 0 L1 9.5 H5 L4.5 16 L11 6.5 H7 Z" />
-              </svg>
-            </button>
-
-            <!-- Nothing queued draws nothing: a dot reading "0" is a fact nobody needs stated, and
-                 it would make the resting bar of every page carry an alarm colour. It is
-                 aria-hidden and click-through because the button beside it already says the whole
-                 state in words, and a counter that ate the corner of its own control would be a
-                 worse affordance than no counter. -->
-            @if (queued() > 0) {
-              <span class="qits-layout-builds-count" aria-hidden="true">{{ queuedLabel() }}</span>
-            }
-
-            @if (buildsOpen()) {
-              <div
-                id="qits-layout-builds-panel"
-                class="qits-layout-builds-panel"
-                role="group"
-                aria-label="Pending builds"
-              >
-                @if (buildsFailed()) {
-                  <p class="qits-layout-builds-note qits-layout-builds-error">
-                    Builds unavailable.
-                  </p>
-                } @else if (buildsChecking()) {
-                  <p class="qits-layout-builds-note">Checking…</p>
-                } @else if (buildRows().length === 0) {
-                  <p class="qits-layout-builds-note">Nothing building.</p>
-                } @else {
-                  <ul class="qits-layout-builds-list">
-                    @for (run of buildRows(); track run.id) {
-                      <li>
-                        <!-- An anchor with no href where the platform names no ci host: HTML's own
-                             placeholder for a link that cannot be spelled, so the row keeps every
-                             fact it had and simply is not a destination. A full-document link on
-                             purpose — qits-ci is another application on a host of its own, and
-                             routerLink would compile and go nowhere. -->
-                        <a
-                          class="qits-layout-build"
-                          [class.qits-layout-build-running]="run.running"
-                          [attr.href]="run.href ?? null"
-                        >
-                          <span class="qits-layout-build-name">{{ run.repoName }}</span>
-                          <qits-badge
-                            [label]="run.status"
-                            [tone]="run.running ? 'info' : 'neutral'"
-                          />
-                          <span class="qits-layout-build-branch">{{ run.branch }}</span>
-                          <span class="qits-layout-build-config">{{ run.config }}</span>
-                          @if (run.steps; as steps) {
-                            <span class="qits-layout-build-duration">
-                              <!-- The per-step track, which owns its own arithmetic and its own
-                                   clock. The number beside it is a different fact — what the run
-                                   as a whole has taken — and stays the layout's own. -->
-                              <qits-step-progress
-                                class="qits-layout-build-track"
-                                [steps]="steps"
-                                [label]="run.repoName + ' build progress'"
-                              />
-                              @if (run.elapsed) {
-                                <span class="qits-layout-build-elapsed">{{ run.elapsed }}</span>
-                              }
-                            </span>
-                          }
-                        </a>
-                      </li>
-                    }
-                  </ul>
-                }
-              </div>
-            }
-          </div>
         }
       </header>
 
@@ -459,204 +269,6 @@ interface QitsNavRow {
         color: var(--color-danger);
       }
 
-      /* The anchor the popover hangs from. It is the *button* the panel is positioned against, so the
-       wrapper is only as wide as the bolt and never takes width from the picker beside it. */
-      .qits-layout-builds {
-        position: relative;
-        flex: none;
-      }
-      .qits-layout-builds-toggle {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        /* The burger's box, so the two sit on one line with the picker's pill in a bar that may be
-         tall — this is the same row of the header, not a second one. */
-        min-height: 34px;
-        padding: 2px 8px;
-        background: transparent;
-        color: var(--color-fg-muted);
-        border: 1px solid var(--color-line-strong);
-        border-radius: 6px;
-        cursor: pointer;
-      }
-      .qits-layout-builds-toggle:hover {
-        background: var(--color-surface-muted);
-        color: var(--color-fg);
-      }
-      .qits-layout-builds-toggle-open {
-        background: var(--color-surface-active);
-        color: var(--color-fg);
-      }
-      /* Grey-filled is an answer: we asked, and nothing is building. The fill is the button's own
-       colour, so at rest it is the quiet grey of the chrome and it darkens under the pointer with
-       everything else in the bar. overflow: visible is for the hollow state below — the path
-       touches every edge of its own viewBox, so a stroke on it would be clipped in half. */
-      .qits-layout-bolt {
-        width: 11px;
-        height: 15px;
-        fill: currentColor;
-        overflow: visible;
-      }
-      /* Something is building. The bolt takes a colour of its OWN rather than the button taking a
-       fourth one: hovering a busy bolt would otherwise repaint it in the hover colour and quietly
-       un-say the thing it exists to say. Amber, beside the panel's own danger for an error and
-       accent for a run under way — a state, not an alarm. */
-      .qits-layout-bolt-busy {
-        fill: var(--color-warning-fill);
-      }
-      /* The read failed, so this bolt knows nothing — and a grey-filled bolt would be a confident
-       "nothing is building", which is the one thing it must not say. Hollowed out and quieter: the
-       shape is still a bolt, and it is visibly not an answer. The aria-label says it in words,
-       since neither a fill nor an outline reaches a screen reader. */
-      .qits-layout-bolt-unknown {
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.25;
-        stroke-linejoin: round;
-        opacity: 0.55;
-      }
-
-      /* The queue, counted on the bolt itself. Bottom-left because the panel hangs off the bottom
-       edge and the picker is to the left, so this corner is the one nothing else is using — and
-       the wrapper is already position: relative, so the dot needs no structure of its own.
-       Click-through: the whole box is the toggle, and a badge that swallowed a corner of it would
-       be a dead spot in the middle of a control. */
-      .qits-layout-builds-count {
-        position: absolute;
-        left: -5px;
-        bottom: -4px;
-        z-index: 1;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        box-sizing: border-box;
-        min-width: 15px;
-        height: 15px;
-        padding: 0 3px;
-        background: var(--color-danger);
-        color: var(--color-fg-on-accent);
-        border: 1px solid var(--color-surface);
-        border-radius: 999px;
-        font-size: 10px;
-        font-weight: 600;
-        line-height: 1;
-        font-variant-numeric: tabular-nums;
-        pointer-events: none;
-      }
-
-      /* A panel over the page, not a column in the bar: the bar is 240px wide from the breakpoint up,
-       and a list of builds is wider than that. It overhangs the content, which is what a popover is
-       for, and it is anchored to the button's right edge so it never leaves the viewport. */
-      .qits-layout-builds-panel {
-        position: absolute;
-        top: calc(100% + 6px);
-        right: 0;
-        z-index: 20;
-        width: max-content;
-        min-width: 220px;
-        max-width: min(340px, 88vw);
-        max-height: 60vh;
-        overflow-y: auto;
-        padding: 4px;
-        background: var(--color-surface);
-        border: 1px solid var(--color-line);
-        border-radius: 8px;
-        box-shadow: 0 8px 24px var(--color-shadow);
-      }
-      .qits-layout-builds-note {
-        margin: 0;
-        padding: 6px 8px;
-        font-size: 13px;
-        color: var(--color-fg-muted);
-      }
-      .qits-layout-builds-error {
-        color: var(--color-danger);
-      }
-      .qits-layout-builds-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      /* Two lines' worth of facts on one row: what is being built and how far it has got above, where
-       from and by which pipeline below, quieter — and under both, where the run has got to.
-
-       The row is an anchor, so it says out loud that it is text and not a decorated link: the
-       colours are the ones each cell already carried, and the underline would cut across four of
-       them. Hover and focus are keyed on [href], because a row the platform gave no address is
-       drawn by exactly these rules minus the ones that promise a destination. */
-      .qits-layout-build {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 2px 8px;
-        padding: 6px 8px;
-        border-radius: 6px;
-        border-left: 2px solid transparent;
-        font-size: 13px;
-        color: inherit;
-        text-decoration: none;
-      }
-      .qits-layout-build[href]:hover {
-        background: var(--color-surface-muted);
-      }
-      .qits-layout-build[href]:focus-visible {
-        outline: 2px solid var(--color-accent);
-        outline-offset: -2px;
-      }
-      /* A run under way is the one that will change while the panel is open, so it carries the rail
-       as well as the badge's tone — colour alone would be the only thing telling the two apart. */
-      .qits-layout-build-running {
-        background: var(--color-surface-subtle);
-        border-left-color: var(--color-accent);
-      }
-      .qits-layout-build-name {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-weight: 600;
-        color: var(--color-fg);
-      }
-      .qits-layout-build-branch,
-      .qits-layout-build-config {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-size: 12px;
-        color: var(--color-fg-muted);
-      }
-      .qits-layout-build-config {
-        text-align: right;
-      }
-
-      /* The shape of the run, across the whole row: the track is per step and says where the run has
-       got to, the number beside it is what the run as a whole has taken, so the two can be read
-       against each other without either being the only statement. Full width because a bar as wide
-       as one cell of a two-column grid would be a decoration rather than a measure. */
-      .qits-layout-build-duration {
-        grid-column: 1 / -1;
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        margin-top: 2px;
-      }
-      /* Everything inside the track — the bubbles, the seams, the per-step numbers — belongs to
-       QitsStepProgress and is styled there. All the layout says is how much room it gets. */
-      .qits-layout-build-track {
-        flex: 1;
-        min-width: 0;
-      }
-      .qits-layout-build-elapsed {
-        flex: none;
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-        color: var(--color-fg-muted);
-      }
-
       .qits-layout-nav {
         grid-column: 1;
         grid-row: 2;
@@ -774,17 +386,6 @@ interface QitsNavRow {
         .qits-layout-bar {
           border-right: 1px solid var(--color-line);
         }
-        /* The panel opens to the RIGHT here, and only here. Below this breakpoint the bar spans the
-         viewport and the bolt sits at its right edge, so anchoring the panel's right edge grows it
-         leftward across the bar and it stays on screen. From 768px the bar is the FIRST GRID
-         COLUMN, 240px wide, so that same anchoring grows leftward out of a 240px box: up to 340px
-         of panel hanging off the left edge of the window, unreachable and unscrollable. Anchoring
-         to the bolt's left edge instead sends it across the content area, which is the widest
-         thing on the page and the only direction with room. */
-        .qits-layout-builds-panel {
-          right: auto;
-          left: 0;
-        }
         .qits-layout-burger {
           display: none;
         }
@@ -821,7 +422,6 @@ export class QitsMainLayout {
    * list needs no platform origins, and one drawing the project tree fails without them.
    */
   private readonly injector = inject(Injector);
-  private readonly origins = inject(QITS_PLATFORM_ORIGINS, { optional: true });
   private get appLinks(): QitsAppLinks {
     return this.injector.get(QitsAppLinks);
   }
@@ -842,17 +442,6 @@ export class QitsMainLayout {
   private readonly repositories = inject(QITS_REPOSITORIES, { optional: true });
 
   /**
-   * The fourth read, and the only one that is not about where the reader is: what qits-ci has in
-   * hand right now. Optional like the others, and *asked for* rather than assumed — an application
-   * that provides nothing has no bolt in its bar, exactly as one that provides no projects has no
-   * picker. A platform where `/ci` is not routed is then a decision at bootstrap rather than a
-   * broken affordance in every chrome.
-   */
-  private readonly builds = inject(QITS_BUILDS, { optional: true });
-
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  /**
    * Whether the slot is the picker rather than the wordmark. Read once, not computed: an app either
    * wired the picker up at bootstrap or it did not, and the slot must not swap under a reader.
    *
@@ -861,9 +450,6 @@ export class QitsMainLayout {
    * which is worse than the brand text it would have replaced.
    */
   protected readonly hasPicker = this.projects !== null && this.scopeSource !== null;
-
-  /** Whether the bar carries the pending-builds bolt. Read once, for the reason the picker is. */
-  protected readonly hasBuilds = this.builds !== null;
 
   /**
    * Which link is *this* application in the flat shape. Read once from the document's `<base href>`
@@ -938,185 +524,6 @@ export class QitsMainLayout {
    * project that no longer exists lands on the choices instead of a pill with no label.
    */
   protected readonly projectSlug = computed(() => this.scope().project);
-
-  /**
-   * Whether the pending-builds panel is open — and, with it, whether the source is polling at the
-   * open panel's rate and the local clock is ticking. Not whether anything is being asked for at
-   * all: the count behind the bolt is kept current either way, which is what lets the bolt mean
-   * something on a page nobody has clicked.
-   */
-  protected readonly buildsOpen = signal(false);
-
-  /** Nothing has answered yet. The first paint of a chrome, and every reload of one. */
-  protected readonly buildsChecking = computed(
-    () => this.builds?.runs() === undefined && !this.buildsFailed(),
-  );
-
-  /** The read failed — said in one quiet line, because the rest of the page is unaffected. */
-  protected readonly buildsFailed = computed(() => this.builds?.failed() ?? false);
-
-  /**
-   * Something is building. The listing is the active runs and nothing else, so a non-empty one *is*
-   * the platform being busy — there is no status to consult and no threshold to pick.
-   */
-  protected readonly buildsBusy = computed(() => (this.builds?.runs() ?? []).length > 0);
-
-  /**
-   * How many runs are waiting for a worker: **everything that has not started**.
-   *
-   * <p>Counted as "not `RUNNING`", never as "`QUEUED`". `QitsBuild.status` is carried through as
-   * qits-ci said it and is deliberately never narrowed, so a state this library has not heard of —
-   * a `PROVISIONING`, whatever qits-ci grows next — is still a build nobody is building yet, and
-   * counting by the one word we know would under-report the queue by exactly the runs the platform
-   * has most recently learned to have.
-   */
-  protected readonly queued = computed(
-    () => (this.builds?.runs() ?? []).filter((run) => run.status !== QITS_BUILD_RUNNING).length,
-  );
-
-  /**
-   * The number on the badge, capped. A queue of forty is a wide badge, and a wide badge moves the
-   * bolt and everything beside it in the bar — so past nine the count stops being a number and
-   * becomes "a lot", which is all a dot that size can honestly carry anyway. The exact figure is
-   * one click away, in the panel and in the label.
-   */
-  protected readonly queuedLabel = computed(() => {
-    const queued = this.queued();
-    return queued > 9 ? '9+' : `${queued}`;
-  });
-
-  /**
-   * What the bolt says to a reader who cannot see it, and the only channel that reaches them:
-   * neither the fill nor the badge is announced, and a button labelled "Pending builds" would have
-   * said the same four words in every one of the four states below.
-   *
-   * <p>So it states the state, in the same three-state honesty the panel has — checking, an answer,
-   * or a read that failed — with the answer spelled as the two counts a reader would otherwise
-   * have opened the panel for. A zero side is left out rather than said as "0 queued": the point is
-   * what is happening, not a table.
-   */
-  protected readonly buildsLabel = computed(() => {
-    if (this.buildsFailed()) return 'Pending builds: unavailable';
-    if (this.buildsChecking()) return 'Pending builds: checking';
-    const runs = this.builds?.runs() ?? [];
-    if (runs.length === 0) return 'Pending builds: none';
-    const queued = this.queued();
-    const running = runs.length - queued;
-    const parts: string[] = [];
-    if (running > 0) parts.push(`${running} running`);
-    if (queued > 0) parts.push(`${queued} queued`);
-    return `Pending builds: ${parts.join(', ')}`;
-  });
-
-  /**
-   * The panel's own clock, and the second half of the cost model the panel is.
-   *
-   * A run's bar and the number beside it grow while nobody touches anything, and that growth is a
-   * subtraction rather than news: re-reading qits-ci to learn what `now - startedAt` already knows
-   * would turn a panel somebody left open into traffic. So the clock ticks locally, at one second
-   * because the numbers are in seconds — and only while the panel is open, exactly as the panel's
-   * own five-second poll is. Nothing behind a closed bolt ticks.
-   */
-  private readonly now = signal(Date.now());
-  private ticker: ReturnType<typeof setInterval> | undefined = undefined;
-
-  constructor() {
-    // A navigation away from a page with the panel open destroys the component and nothing else
-    // would ever call `setBuildsOpen(false)`; the interval would outlive the chrome that reads it.
-    inject(DestroyRef).onDestroy(() => this.tick(false));
-  }
-
-  /**
-   * The panel's rows. The pipeline's *file name* is what is shown: every run on this platform
-   * carries the same `.config/qits/` in front of it, and the name is the part that differs.
-   *
-   * <p>Each row is a link into qits-ci, at the address the reader came in through — the scope is
-   * how a run page says which project or repository it was opened from, and the run resolves by its
-   * id in every form. A platform serving no ci host gives no href, and the row is drawn as the text
-   * it always was rather than as a link to nowhere.
-   *
-   * <p>Recomputed on every tick, which is what makes the bar and the number move. Nothing else in
-   * the chrome reads the clock, so a closed panel recomputes nothing at all.
-   */
-  protected readonly buildRows = computed<readonly QitsBuildRow[]>(() => {
-    const now = this.now();
-    const scope = this.scope();
-    return (this.builds?.runs() ?? []).map((run) => {
-      const running = run.status === QITS_BUILD_RUNNING;
-      const startedAt = instantMs(run.startedAt);
-      const createdAt = instantMs(run.createdAt);
-      // A run under way is timed from the moment a worker took it; one that is not is still
-      // waiting, and how long it has been waiting is what a reader wants of it.
-      const since = running ? (startedAt ?? createdAt) : createdAt;
-      return {
-        id: run.id,
-        repoName: run.repoName,
-        branch: run.branch,
-        status: run.status,
-        config: buildConfigName(run.configPath),
-        running,
-        // A literal list (a story, a spec) on a page with no platform origins draws the row as text;
-        // the real read, `provideQitsBuilds()`, does not start without them.
-        href: this.origins ? this.appLinks.href('ci', `runs/${run.id}`, scope) : undefined,
-        // The track's own arithmetic, and its own clock, live in QitsStepProgress. What is decided
-        // here is only which real instant belongs to which predicted step.
-        steps: toProgressSteps(run),
-        elapsed: since === undefined ? '' : formatElapsed(now - since),
-      };
-    });
-  });
-
-  protected toggleBuilds(): void {
-    this.setBuildsOpen(!this.buildsOpen());
-  }
-
-  /**
-   * A click anywhere but inside this affordance closes it. The test is the wrapper rather than the
-   * panel, so the button's own click — which has already toggled by the time this runs — is not
-   * read as an outside one and does not close what it just opened.
-   */
-  protected onDocumentClick(event: Event): void {
-    if (!this.buildsOpen()) return;
-    if ((event.target as Element | null)?.closest('.qits-layout-builds')) return;
-    this.setBuildsOpen(false);
-  }
-
-  /** Escape closes the panel and hands the focus back to the button that opened it. */
-  protected onEscape(): void {
-    if (!this.buildsOpen()) return;
-    this.setBuildsOpen(false);
-    this.host.nativeElement
-      .querySelector<HTMLElement>('.qits-layout-builds-toggle')
-      ?.focus({ preventScroll: true });
-  }
-
-  /**
-   * One place where the panel's state, the source's cadence and the local clock are said in the
-   * same breath. All three start together and all three wind down together — the clock stops, and
-   * the source drops back from the open panel's five seconds to keeping the count current quietly.
-   * It does not stop reading, and it does not forget: the bolt is still on screen saying something.
-   */
-  private setBuildsOpen(open: boolean): void {
-    this.buildsOpen.set(open);
-    this.builds?.watch(open);
-    this.tick(open);
-  }
-
-  /**
-   * Start or stop the clock. Idempotent for the reason the source's `watch` is — the layout says
-   * "open" on every toggle — and it sets the time once on opening, so the first paint of a panel
-   * reopened an hour later is not an hour behind.
-   */
-  private tick(running: boolean): void {
-    if (running === (this.ticker !== undefined)) return;
-    if (!running) {
-      clearInterval(this.ticker);
-      this.ticker = undefined;
-      return;
-    }
-    this.now.set(Date.now());
-    this.ticker = setInterval(() => this.now.set(Date.now()), QITS_BUILD_TICK_MS);
-  }
 
   protected onProject(projectSlug: string | undefined): void {
     this.scopeSource?.select(projectSlug);

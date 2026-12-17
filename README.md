@@ -12,22 +12,17 @@ qits-projects, and each SPA knows only itself. Where each application answers is
 the application states it with `provideQitsPlatformOrigins(...)`. Everything else in this package
 still takes what it renders as an input.
 
-A further read hangs off the same rule and is opt-in: the pending-builds bolt asks qits-ci what it is
-building, and keeps that count current off the platform's event stream whether or not anybody has
-opened the panel over it.
-
 | Component            | Selector                 | What it is                                                                                                                                                                                                                                                                                |
 | -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `QitsButton`         | `<qits-button>`          | The button. `variant` (`primary`/`secondary`/`ghost`), `size` (`sm`/`md`/`lg`), `type`, `disabled`, `busy`; emits `pressed`.                                                                                                                                                              |
 | `QitsBadge`          | `<qits-badge>`           | A short status word. Required `label`, semantic `tone` (`neutral`/`info`/`success`/`warning`/`danger`/`highlight`).                                                                                                                                                                       |
 | `QitsCard`           | `<qits-card>`            | A titled surface. `heading`, `subheading`, `elevated`; projects into the body, and `[qitsCardActions]` into the header.                                                                                                                                                                   |
 | `QitsPicker`         | `<qits-picker>`          | Pick one of a list. Required `options` (`{ value: T, label: string }[]`), two-way `value` of `T \| undefined`; `compareWith`, `placeholder`, `disabled`.                                                                                                                                  |
-| `QitsMainLayout`     | `<qits-main-layout>`     | The application skeleton: the project picker, the pending-builds bolt beside it, the nested sidebar, and the `<router-outlet />` the app's child routes render into. `brand` is the top-left fallback; `links` an override in the flat shape.                                             |
+| `QitsMainLayout`     | `<qits-main-layout>`     | The application skeleton: the project picker, the nested sidebar, and the `<router-outlet />` the app's child routes render into. `brand` is the top-left fallback; `links` an override in the flat shape.                                                                                |
 | `QitsNavSubmenu`     | `[qitsNavSubmenu]`       | Marks an `<ng-template>` as the sub-menu under the current navigation row. The layout gives it a box; the app styles what goes in it.                                                                                                                                                     |
 | `QitsDiffViewer`     | `<qits-diff-viewer>`     | A file's unified diff, coloured by line. `patch` is git's own text and `path` the file it is of; it renders, it never fetches.                                                                                                                                                            |
 | `QitsChangeTree`     | `<qits-change-tree>`     | The files a change set touches, as a tree. `entries` (`{ path, previousPath, changeType }[]`), two-way `selected`, `label`. Single-child directory chains fold into one row.                                                                                                              |
 | `QitsStepProgress`   | `<qits-step-progress>`   | A pipeline's steps as a segmented track: one bubble per planned step, each filling against **its own** expected duration with its actual/expected beside it. Required `steps` (`{ expectedMillis, startedAt?, finishedAt? }[]`), `label`.                                                 |
-| `QitsRunReports`     | `<qits-run-reports>`     | A CI run's release reports: every highlight in one strip, then one collapsible section per report drawn by the view its kind registered. Required `runId`; `reload()` when the run finishes. Reads qits-ci itself — see _Release reports_.                                                |
 | `QitsMermaidDiagram` | `<qits-mermaid-diagram>` | A Mermaid definition, drawn — if the app added `provideQitsMermaid()` from `@qits/ui-components/mermaid` to its providers. In `securityLevel: 'strict'`, loaded lazily, only when one renders; without that provider, or on any other load failure, the definition stays legible as text. |
 | `QitsCommitMessage`  | `<qits-commit-message>`  | A commit message with the project's work ids (`qits-1897`) drawn as `<qits-work-ref>`. `message`, `project` (the slug); inline, plain text without a project. Asks qits-projects for briefs itself — see _Work references_.                                                               |
 | `QitsWorkRef`        | `<qits-work-ref>`        | A work item's qualified id; with a known brief a reference whose popover shows the id (linked), the status, the age and the title. `project`, required `qualifiedId`, optional `brief`.                                                                                                   |
@@ -79,7 +74,7 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 | Token                   | Light                    | Dark                              | Role                                                                                  |
 | ----------------------- | ------------------------ | --------------------------------- | ------------------------------------------------------------------------------------- |
 | `surface`               | `#ffffff`                | `charcoal-brown-950`              | Page, card, panel, input and button backgrounds                                       |
-| `surface-subtle`        | `#f9fafb`                | `charcoal-brown-900`              | Code blocks, table heads, the layout bar and sidebar, a running build row             |
+| `surface-subtle`        | `#f9fafb`                | `charcoal-brown-900`              | Code blocks, table heads, the layout bar and sidebar                                  |
 | `surface-muted`         | `#f3f4f6`                | `charcoal-brown-800`              | Hover rows, the neutral badge, the secondary button                                   |
 | `surface-active`        | `#e5e7eb`                | `charcoal-brown-700`              | Pressed and current: the current nav link, an open toggle, a hovered secondary button |
 | `surface-inverse`       | `#1f2937`                | `charcoal-brown-100`              | The primary button: a fill in the opposite scheme                                     |
@@ -100,7 +95,7 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 | `accent-line`           | `#bfdbfe`                | `ocean-deep-800`                  | Info badge border                                                                     |
 | `accent-muted`          | `#93a3c8`                | `ocean-deep-600`                  | A progress step past its expected duration: quieter than accent                       |
 | `focus-ring`            | `#3b82f6`                | `ocean-deep-400`                  | Focus outline                                                                         |
-| `danger`                | `#b91c1c`                | `cinnabar-300`                    | Failure text and marks, the danger tone, the queued-builds count                      |
+| `danger`                | `#b91c1c`                | `cinnabar-300`                    | Failure text and marks, the danger tone                                               |
 | `danger-soft`           | `#fef2f2`                | `cinnabar-950`                    | Danger badge background, a removed diff line                                          |
 | `danger-line`           | `#fecaca`                | `cinnabar-800`                    | Danger badge border                                                                   |
 | `danger-strong`         | `#991b1b`                | `cinnabar-200`                    | Text of a removed diff line, on danger-soft                                           |
@@ -108,7 +103,7 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 | `warning-soft`          | `#fffbeb`                | `sunflower-gold-950`              | Warning badge and notice background                                                   |
 | `warning-line`          | `#fde68a`                | `sunflower-gold-800`              | Warning badge and notice border                                                       |
 | `warning-strong`        | `#92400e`                | `sunflower-gold-200`              | Text of a warning notice, on warning-soft                                             |
-| `warning-fill`          | `#d97706`                | `sunflower-gold-500`              | A shape filled with the warning colour: the busy builds bolt                          |
+| `warning-fill`          | `#d97706`                | `sunflower-gold-500`              | A shape filled with the warning colour                                                |
 | `success`               | `#047857`                | `mint-leaf-400`                   | Success text and marks, the success tone                                              |
 | `success-soft`          | `#ecfdf5`                | `mint-leaf-950`                   | Success badge background, an added diff line                                          |
 | `success-line`          | `#a7f3d0`                | `mint-leaf-800`                   | Success badge border                                                                  |
@@ -126,40 +121,27 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 | `shadow-near`           | `rgba(0, 0, 0, 0.12)`    | `oklch(0% 0 0 / 50%)`             | An elevated card's tight shadow                                                       |
 | `shadow-far`            | `rgba(0, 0, 0, 0.08)`    | `oklch(0% 0 0 / 35%)`             | An elevated card's wide shadow                                                        |
 
-## Release reports
+## Report views
 
-A release request's QA run submits structured **reports** to qits-ci — `test-results`,
-`coverage`, `contracts`, `entity-changes` and `screenshots` today, more kinds later — and `<qits-run-reports>` is the one area both pages draw them
-in. It is the second component here that reads for itself, on the bolt's terms: qits-ci's own origin
-(`QitsAppLinks.apiOrigin('ci')`, from the platform origins), signed in with
-the bearer the app's `qitsBearerInterceptor` adds. `QitsReportsClient` is the whole of that door — the summaries, one report, the
-baseline, and the baseline's reports of a kind — and a story or a spec replaces it with a literal.
+A release request's QA run produces structured **reports** — `test-results`, `coverage`,
+`contracts`, `entity-changes` and `screenshots` today. This library draws a report's payload; it
+does not read reports. The host reads them and draws each one with the view its kind registered.
 
 ```ts
 providers: [provideQitsStandardReportKinds()]; // test-results, coverage, contracts, entity-changes, screenshots v1
 ```
 
-```html
-<qits-run-reports [runId]="qaRunId()" />
-```
-
 **A kind is a registration, not a change here.** `QITS_REPORT_KINDS` is a multi token;
-`provideQitsReportKind({ kind, versions, title, component })` adds one, and the area renders that
+`provideQitsReportKind({ kind, versions, title, component })` adds one. The host renders that
 component through `NgComponentOutlet` with three inputs — `report`, `baseline` (the baseline run's
 report of the same kind, or null) and `context` (`runId`, `commitSha`, `baseline`, `ciOrigin`). The
 last registration listing the payload's version wins, so an application can override a standard
 view.
 
-- The summaries are read when `runId` changes and only then: a host re-binding the same id every
-  poll costs nothing. The host calls `reload()` when the run finishes.
-- A section's payload and baseline are read when it opens, never before.
-- A kind or version with no view shows its highlights and says so; no reports is "Not reported."; a
-  failed read is one muted line. A report never breaks the page it is on.
-
 The test-results view leaves qits-755 its seam twice: the `failureOpened` output (the failure's
 `coordinates`) for a host drawing the view itself, and `QITS_TEST_FAILURE_PREVIEW`, a component
-drawn inside every opened failure with `coordinates` and `context`, for inside the area, where no
-host can bind an output.
+drawn inside every opened failure with `coordinates` and `context`, for a view drawn through its
+registration, where no host can bind an output.
 
 The contracts view (qits-759) computes what is new in the browser: `contractChanges(report,
 baseline)` is a pure function with the CLI's identity rules — a state by name, a pair by role,
@@ -316,9 +298,8 @@ origin and the repository listing to qits-githost's, through the app's `HttpClie
 
 **`provideQitsPlatformOrigins(...)`** says where each application answers. There is no default and
 nothing is guessed: a read or a link of this library without it fails with an error that names the
-provider — `provideQitsProjects()` and `provideQitsBuilds()` at startup, a root client
-(`QitsReportsClient`, `QitsSourceFiles`, …) and the default work brief source and work link when
-they are first injected. Two forms:
+provider — `provideQitsProjects()` at startup, a root client (`QitsSourceFiles`, …) and the
+default work brief source and work link when they are first injected. Two forms:
 
 - `{ platformDomain: 'qits.example.com' }` — the platform's apex host. The landing app answers at
   `https://qits.example.com`, every other application at `https://<label>.qits.example.com`
@@ -454,164 +435,6 @@ follows where a node is declared rather than where it is inserted. Where no row 
 — the platform does not serve it yet, a bare `ng serve` — the sub-menu goes to the foot of the
 navigation instead of nowhere.
 
-### The pending-builds bolt
-
-Beside the picker, a lightning bolt: what qits-ci has in hand right now, from any page of any
-application. `provideQitsBuilds()` is what puts it there — no provider, no bolt, exactly as no
-project source means no picker.
-
-```ts
-bootstrapApplication(App, {
-  providers: [provideHttpClient(), provideRouter(routes), provideQitsBuilds()],
-});
-```
-
-```json
-{
-  "runs": [
-    {
-      "id": "…",
-      "repoName": "qits-ci-service",
-      "branch": "release/7f3c2a",
-      "status": "RUNNING",
-      "configPath": ".config/qits/ci-event-release-request.yml",
-      "commitSha": "18f7422",
-      "createdAt": "2026-09-07T11:58:00Z",
-      "startedAt": "2026-09-07T11:59:00Z",
-      "expectedStepDurationsMillis": [12000, 95000, 60000, 25000]
-    }
-  ]
-}
-```
-
-`GET /ci/api/runs/active` on **qits-ci's own origin** (`apiOrigin('ci')`), signed in with the
-bearer by the app's `qitsBearerInterceptor`; no origin is compiled in here, and without the platform
-origins the application fails at startup. **That listing is the single
-source of truth** and the only thing ever drawn; everything below is about when to read it again.
-
-**The count stays current while the panel is shut**, because the bolt says something on a page
-nobody has clicked. It is not a closed-state poll: the listing is read once as the chrome is built,
-and after that whenever the platform says something happened —
-
-    GET /events/api/stream?names=BuildStatusChanged,BuildSuccessful,BuildFailed
-
-a stream on **qits-events' own origin** (`apiOrigin('events')`), opened through
-`QITS_EVENT_SOURCE`, which defaults to `@qits/angular`'s: under `provideQitsBearerSignIn` a
-`FetchEventSource` with the bearer, otherwise the browser's `EventSource`. `@qits/angular` is
-imported by the main entry (for this and for `<qits-work-ref>`'s `QitsExit`) but declared nowhere in this package's manifest — every consuming app
-depends on it directly, and a declared peer is what broke their bumps once (qits-1284). `BuildStatusChanged` fires on every transition of a run's status — queued, started, and
-each terminal state — so both edges of the active listing are announced. A frame carries **nothing
-this library reads**: it means only "go and look", and a burst of them is coalesced into one read
-(250ms). Every connect re-reads, **reconnects included** — the stream is live-only, with no replay,
-no offset and no catch-up, so a stream that dropped and came back has missed everything in between
-and the listing is the only road back.
-
-**Where the stream cannot be held, degrade rather than disappear.** An edge that will not pass it, a
-browser that keeps failing, a session without the roles (`qits:admin`/`qits:system`, the same wall
-`/ci/api/runs/active` already stands behind), or no `EventSource` at all on a server render: after
-two consecutive failures the stream is given up for good and a slow interval takes over
-(`QITS_BUILDS_FALLBACK_INTERVAL_MS`, 30s). Same listing, same drawing, later answers.
-`provideQitsBuilds({ eventSource: null })` opts out of the stream up front and lands on the same
-path; `streamUrl`, `fallbackIntervalMs` and a fake `eventSource` are all overridable.
-
-**The open panel keeps its own cadence on top of that**: opening reads at once and again every five
-seconds, because a reader watching a run move wants it moving. Closing drops back to keeping the
-count current quietly — it does **not** stop, and it does not forget, since forgetting would blank
-the bolt at the moment the reader stopped looking at the panel and started relying on the bolt.
-Nothing ticks behind a shut panel. It closes on Escape — handing the focus back to the bolt — and on
-a click outside itself.
-
-**The bolt itself says four things, in colour, in a number and in words.**
-
-| state              | the bolt                              | the badge | `aria-label`                          |
-| ------------------ | ------------------------------------- | --------- | ------------------------------------- |
-| something building | amber `#d97706`                       | the queue | `Pending builds: 3 running, 2 queued` |
-| nothing building   | the button's grey `#6b7280`           | none      | `Pending builds: none`                |
-| the read failed    | hollow — `fill: none`, stroked, faded | none      | `Pending builds: unavailable`         |
-| nothing yet        | the resting grey, quietly             | none      | `Pending builds: checking`            |
-
-_Pending_ is the active listing being non-empty — there is no threshold and no status to consult.
-The amber is the **bolt's own** fill rather than a fourth colour on the button, because hovering a
-busy bolt would otherwise repaint it and quietly un-say the thing it exists to say. A failed read is
-drawn as visibly _unanswered_ rather than grey, so that grey keeps meaning "we asked, and nothing is
-building"; and "checking" is allowed to look like rest but is never reported as idle, since the
-label is the only channel a screen reader has — neither the fill nor the badge is announced.
-
-**The badge is the queue**, a small red dot at the bolt's bottom-left (the wrapper is already
-`position: relative`, so it needs no structure of its own; it is `aria-hidden` and click-through).
-It counts the runs that have **not started** — `status !== 'RUNNING'`, never `status === 'QUEUED'`,
-because the status is carried through as qits-ci said it and a word this library has not heard of is
-still a build nobody is building yet. Zero draws **nothing at all**, rather than a dot reading `0`;
-past nine it reads `9+`, because a wider dot would move the bolt and everything beside it in the bar.
-
-Each row is four facts: the repository, the status, the branch, and the pipeline file's **name**
-(`ci-event-release-request.yml`), since every run on this platform shares the directories in front of
-it. A
-`RUNNING` run carries the info tone and a rail down its left; anything else is neutral, so the two
-are told apart by more than a colour. The status word is whatever qits-ci said, upper-cased and
-never narrowed: a state this library does not know is still a pending build.
-
-**The row is the way into the run.** It links to `runs/<id>` on the ci host, at the scope path the
-reader came in through — `QitsAppLinks.href('ci', …)`, a full-document navigation, because
-qits-ci is another application on a host of its own. A literal list (`provideQitsBuildList`) on a
-page with no platform origins has no honest address, and the row is then the same four facts as
-text rather than a link to nowhere.
-
-**And, where qits-ci predicted one, the run's shape — per step, and boundary-true.** Under the facts
-sits `QitsStepProgress`, this library's own segmented track, with `expectedStepDurationsMillis` for
-the widths and the run's real step timings for the fills:
-
-    [---____] 90s / 250s   [____] 200s
-
-One bubble per **planned** step of the pipeline. A bubble's width is that step's share of the
-expected total, with a small seam at every boundary — two steps of 10s and 90s are 9%, a 1% seam,
-90%, the seam carved out of the step _before_ it so the last step keeps its whole share. A bubble's
-**fill is that step's own elapsed against that step's own expected**, and **a bubble does not begin
-to fill until its step has actually started**: a step that overruns fills its own bubble, shifts to
-a quieter tone and stops there, never consuming the next one's. Beside each bubble, `<actual> /
-<expected>` for a step that has started and just `<expected>` for one that has not.
-
-That per-step rule is the change. The bar used to draw the seams at each step's predicted share and
-then fill the _whole track_ from wall-clock elapsed against the predicted _total_, which is exactly
-backwards from what a segmented bar appears to promise: a step that overran eclipsed the following
-seams, and a step that finished early left the next segment filling before that step had started.
-The seams were real boundaries of a prediction, drawn as if they were boundaries of the build.
-Nothing new is measured to fix it — every number comes from the p95 array and step timestamps that
-already exist — and the same component is what qits-ci-frontend draws, so there is one copy of this
-arithmetic rather than two.
-
-The track ticks off a **local** clock, once a second, and **only while a step is in flight**:
-`now - startedAt` is a subtraction, and polling qits-ci to learn what a subtraction knows would turn
-a panel somebody left open into traffic. A run that is entirely finished or entirely unstarted does
-not tick at all.
-
-Beside the track, what the run as a whole has **actually** taken — since `startedAt` for one under
-way, since `createdAt` for one still waiting, rendered `41s` / `4m 12s` / `1h 04m` exactly as
-qits-ci's own run page renders it. That is a different fact from the per-step numbers and is the
-layout's own, on the panel's clock, while the panel is open and never otherwise.
-
-The listing carries `steps` (each with its `stepIndex` and its two instants, the step's **output
-omitted**) and `live` (the step in flight, which is in no persisted entry yet) for this. A timing is
-matched to its predicted step **by `stepIndex`, never by array position**: qits-ci persists a step
-as it ends, so mid-run the array is shorter than the pipeline and its indices are not list
-positions.
-
-Every one of these fields is optional on the wire and stays so. A run that carries no prediction —
-an older qits-ci, a pipeline nobody has measured yet — is drawn exactly as every row was before
-there was a bar to draw, and a prediction with one unusable entry is dropped whole, because the
-widths are proportions of one another and a wrong shape is worse than no shape. A run that carries
-a prediction but **no step timings** — an older qits-ci answering the widened listing's shape
-without its new fields — draws a track of empty bubbles showing only the expectations. That is the
-honest reading of "we know the shape and nothing about where it has got to", and it is strictly
-better than the old bar, which filled against a total it could not place on any particular step.
-
-An empty queue says "Nothing building.", a read still in flight "Checking…", and a `/ci` that could
-not be reached one quiet line — "Builds unavailable." — inside the panel. That last one is the
-ordinary case on a host where the edge routes no `/ci` at all, and it is why the failure is a hollow
-bolt and a sentence in a popover rather than anything the layout around it notices.
-`provideQitsBuildList([…])` answers the same contract from a literal, with nothing fetched, nothing
-polled and no stream opened.
-
 ## Work references
 
 ```html
@@ -729,7 +552,7 @@ does not can leave `QITS_MERMAID_LOADER` alone or replace it with a stub.
 ## Pacts of the library's calls: `@qits/ui-components/testing`
 
 Every read above is a REST call this library makes on behalf of whichever SPA embeds it — to
-qits-projects, qits-ci and qits-githost. The library cannot pact them itself (ticket
+qits-projects and qits-githost. The library cannot pact them itself (ticket
 qits-1284): each SPA turns on a different set of features and pins its own version, and a pact
 naming the library as the consumer would claim every call for every SPA. So **each consuming
 frontend records them**, in one spec, through this package's secondary entry point:
@@ -750,23 +573,21 @@ file per provider, `pacts/<consumer>_qits-ui-components-jslib_<provider>.json`, 
 committed one (`QITS_GOLDEN_UPDATE=true npm test` rewrites it). Every interaction carries
 `qits-via` with the `@qits/ui-components` version the frontend resolves; a bump that changes only
 that label rewrites the file instead of failing. The guard fails the spec when a source uses a
-calling symbol (`provideQits*`, `QitsReportsClient`, `<qits-run-reports`, …) whose calls the pacts
+calling symbol (`provideQits*`, `QitsSourceFiles`, `<qits-work-ref`, …) whose calls the pacts
 do not hold — a provider moved into a route, out of `appConfig`'s sight, cannot ship unpacted.
 
-| Feature        | Turned on by                                                                                              | Provider / operations                                                      | `qits-trigger.interaction`            |
-| -------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------- |
-| `PROJECTS`     | `QITS_PROJECTS` (`provideQitsProjects`)                                                                   | qits-projects-goservice `listProjects`                                     | `show-project-picker`                 |
-| `REPOSITORIES` | `QITS_PROJECTS`/`QITS_REPOSITORIES`, `QitsProjectRepositoryLookup`                                        | qits-githost-goservice `listProjectRepositoryRecords`                      | `show-project-repositories`           |
-| `ACTIVE_RUNS`  | `QITS_BUILDS` (`provideQitsBuilds`)                                                                       | qits-ci-service `listActiveRuns`                                           | `show-active-builds`                  |
-| `RUN_REPORTS`  | `<qits-run-reports`, `QitsRunReports`, `QitsReportsClient` in sources                                     | qits-ci-service `listRunReports`, `getRunReport`, `listRunBaselineReports` | `show-run-reports`, `open-run-report` |
-| `SOURCE_FILE`  | the code-preview failure insight (`provideQitsStandardReportKinds`)                                       | qits-githost-goservice `getRepositoryFile` (the file and its three 404s)   | `preview-failure-source`              |
-| `RAW_FILE`     | the screenshots report kind (`provideQitsStandardReportKinds`)                                            | qits-githost-goservice `getRaw` (`image/png` bytes)                        | `show-screenshot`                     |
-| `WORK_BRIEFS`  | `QitsWorkBriefs`, `QitsWorkRef`, `QitsCommitMessage`, `<qits-work-ref`, `<qits-commit-message` in sources | qits-projects-goservice `listProjectWorkBriefs`                            | `show-work-brief`                     |
+| Feature        | Turned on by                                                                                              | Provider / operations                                                    | `qits-trigger.interaction`  |
+| -------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------- |
+| `PROJECTS`     | `QITS_PROJECTS` (`provideQitsProjects`)                                                                   | qits-projects-goservice `listProjects`                                   | `show-project-picker`       |
+| `REPOSITORIES` | `QITS_PROJECTS`/`QITS_REPOSITORIES`, `QitsProjectRepositoryLookup`                                        | qits-githost-goservice `listProjectRepositoryRecords`                    | `show-project-repositories` |
+| `SOURCE_FILE`  | the code-preview failure insight (`provideQitsStandardReportKinds`)                                       | qits-githost-goservice `getRepositoryFile` (the file and its three 404s) | `preview-failure-source`    |
+| `RAW_FILE`     | the screenshots report kind (`provideQitsStandardReportKinds`)                                            | qits-githost-goservice `getRaw` (`image/png` bytes)                      | `show-screenshot`           |
+| `WORK_BRIEFS`  | `QitsWorkBriefs`, `QitsWorkRef`, `QitsCommitMessage`, `<qits-work-ref`, `<qits-commit-message` in sources | qits-projects-goservice `listProjectWorkBriefs`                          | `show-work-brief`           |
 
 A consumer adds, as devDependencies, `@pact-foundation/pact` (17.1.4) and `@qits/angular` — which
 this package deliberately does not declare, not even as optional peers — and the golden-master
 package of each provider it calls:
-`@qits/projects-goservice-golden-masters`, `@qits/ci-golden-masters`, `@qits/githost-golden-masters`. Each block is exported on its own too (`UI_COMPONENTS_BLOCKS`), and
+`@qits/projects-goservice-golden-masters`, `@qits/githost-golden-masters`. Each block is exported on its own too (`UI_COMPONENTS_BLOCKS`), and
 this repository's own spec runs every one of them against a mock server, so the rows stay checked
 here; it commits no pact of its own.
 
@@ -865,7 +686,7 @@ _writes_ that gets published, so the check reads that one — the package name, 
 that every path in `exports` exists on disk, and that both the `./testing` and `./mermaid` entry
 points built, the manifest names neither pact nor `@qits/angular` and the main bundle imports
 nothing of the testing side (pact, `@qits/angular/testing`, `./testing`). The main bundle does
-import `@qits/angular` itself, for its `QITS_EVENT_SOURCE` (epic qits-543), still undeclared. It
+import `@qits/angular` itself, for its `QitsExit`, still undeclared. It
 also has to import no `mermaid` at all (ticket qits-1910): that loader lives only behind
 `./mermaid`, so the check greps the built main FESM for `import('mermaid')` and fails the build if
 it finds one. A publish that would have failed after a green pipeline fails at build time instead.

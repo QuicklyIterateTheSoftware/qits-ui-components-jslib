@@ -2,7 +2,7 @@
 import { goldenMasters, type GoldenMasters } from '@qits/angular/testing';
 
 /**
- * The three providers this library calls, each as its pact names it (the repository) and as its
+ * The two providers this library calls, each as its pact names it (the repository) and as its
  * golden-master package names it (the application, in `index.json`'s `provider`). The packages are
  * devDependencies of the CONSUMER, so qits-maintenance bumps them there and each SPA pacts against
  * the answers its own pinned providers recorded.
@@ -12,7 +12,6 @@ export const UI_COMPONENTS_PROVIDERS = {
     app: 'qits-projects',
     package: '@qits/projects-goservice-golden-masters',
   },
-  'qits-ci-service': { app: 'qits-ci', package: '@qits/ci-golden-masters' },
   'qits-githost-goservice': { app: 'qits-githost', package: '@qits/githost-golden-masters' },
 } as const;
 
@@ -69,34 +68,6 @@ function queryFromParams(masters: GoldenMasters): GoldenMasters {
       return { ...op, query };
     },
     body: (state, operationId) => masters.body(state, operationId),
-    text: (state, operationId) => masters.text(state, operationId),
-  };
-}
-
-/**
- * `masters` with every report's `payload` emptied to `{}` in the bodies of `operations`, so a
- * consumed `payload` binds that it is there and an object, and nothing of what is in it.
- *
- * Each kind's view parses its payload defensively and the library never reads one itself, so its
- * content is the reporting step's business, not this contract's. A Pact body without matchers
- * accepts keys it did not expect in an answer, which is what makes `{}` mean "present".
- */
-export function payloadPresentOnly(
-  masters: GoldenMasters,
-  operations: readonly string[],
-): GoldenMasters {
-  const empty = (report: unknown) =>
-    report && typeof report === 'object' && 'payload' in report
-      ? { ...report, payload: {} }
-      : report;
-  return {
-    operation: (state, operationId) => masters.operation(state, operationId),
-    body(state, operationId) {
-      const body = masters.body(state, operationId);
-      if (!operations.includes(operationId)) return body;
-      return Array.isArray(body) ? body.map(empty) : empty(body);
-    },
-    // The payload emptying only applies to parsed JSON bodies; text passes through unchanged.
     text: (state, operationId) => masters.text(state, operationId),
   };
 }

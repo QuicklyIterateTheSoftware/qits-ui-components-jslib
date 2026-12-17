@@ -1,15 +1,10 @@
-import { HttpClient } from '@angular/common/http';
 import {
-  inject,
-  Injectable,
   InjectionToken,
   makeEnvironmentProviders,
   type EnvironmentProviders,
   type Type,
 } from '@angular/core';
-import { map, Observable, of } from 'rxjs';
 
-import { QitsAppLinks } from './app-links';
 import { QITS_CONTRACTS_REPORT_KIND } from './contracts-report';
 import { QITS_COVERAGE_KIND, QitsCoverageReport } from './coverage-report';
 import { QITS_ENTITY_CHANGES_REPORT_KIND } from './entity-changes-report';
@@ -67,29 +62,15 @@ export interface QitsReport extends QitsReportSummary {
   readonly payload: unknown;
 }
 
-/**
- * Every report of one run (`CiRunReportsDto`), the answer to `GET /ci/api/runs/{runId}/reports`.
- *
- * Named `…Dto` here rather than `QitsRunReports` because that name is the component that draws it,
- * `<qits-run-reports>`; a type and a class cannot share one export.
- */
-export interface QitsRunReportsDto {
-  readonly runId: string;
-  readonly commitSha: string;
-  readonly releaseRequestId: string | null;
-  readonly baseline: QitsReportBaseline | null;
-  readonly reports: readonly QitsReportSummary[];
-}
-
 /** What a kind component may know about the run beyond its own report. */
 export interface QitsReportContext {
   readonly runId: string;
   readonly commitSha: string;
   readonly baseline: QitsReportBaseline | null;
   /**
-   * qits-ci's API origin, from the platform origins — `''` where the application states the reads
-   * go same-origin. For a kind that has a further read of its own to make on qits-ci; qits-755's code
-   * preview reads qits-githost instead, on that application's own origin.
+   * An API origin for a kind that has a further read of its own to make; `''` means same-origin.
+   * No standard kind reads it: qits-755's code preview reads qits-githost on that application's
+   * own origin.
    */
   readonly ciOrigin: string;
 }
@@ -192,10 +173,7 @@ export interface QitsReportKind {
  */
 export const QITS_REPORT_KINDS = new InjectionToken<readonly QitsReportKind[]>('QITS_REPORT_KINDS');
 
-/**
- * Register one report kind's view. A new kind is this one line beside its component — no change to
- * `<qits-run-reports>` or to either page that hosts it.
- */
+/** Register one report kind's view. A new kind is this one line beside its component. */
 export function provideQitsReportKind(kind: QitsReportKind): EnvironmentProviders {
   return makeEnvironmentProviders([{ provide: QITS_REPORT_KINDS, useValue: kind, multi: true }]);
 }
@@ -207,9 +185,6 @@ export function provideQitsReportKind(kind: QitsReportKind): EnvironmentProvider
  * - `contracts` (Contracts), qits-759;
  * - `entity-changes` (Entities), qits-760;
  * - `screenshots` (Screenshots), qits-762 — {@link provideQitsScreenshotsReportKind}.
- *
- * Both pages that host `<qits-run-reports>` provide this once, so a kind added here reaches both
- * with no change of their own.
  *
  * It brings `provideQitsStandardFailureInsights()` with it, so an opened failure in the test results
  * shows its test code wherever the failure locates it.
@@ -242,61 +217,4 @@ export function provideQitsStandardReportKinds(): EnvironmentProviders {
  */
 export function provideQitsScreenshotsReportKind(): EnvironmentProviders {
   return provideQitsReportKind(QITS_SCREENSHOTS_REPORT_KIND);
-}
-
-/** Where a run's reports are read, on qits-ci's own origin. */
-export const QITS_REPORTS_PATH = '/ci/api/runs';
-
-/**
- * The four reads of qits-ci's report APIs.
- *
- * Every read goes to **qits-ci's own origin** — `QitsAppLinks.apiOrigin('ci')`, from the platform
- * origins the application provides; nothing here composes a hostname. Every read goes through the
- * app's `HttpClient`, whose `qitsBearerInterceptor` (`@qits/angular`) signs it with the bearer —
- * not the session cookie (qits-1373).
- *
- * Injectable on purpose rather than a set of functions: a story or a spec replaces the whole read
- * with `{ provide: QitsReportsClient, useValue: fake }`.
- */
-@Injectable({ providedIn: 'root' })
-export class QitsReportsClient {
-  private readonly http = inject(HttpClient);
-  private readonly links = inject(QitsAppLinks);
-
-  /** qits-ci's API origin. Emits once, synchronously on subscribe. */
-  origin(): Observable<string> {
-    return of(this.links.apiOrigin('ci'));
-  }
-
-  /** `GET /ci/api/runs/{runId}/reports` — the run, its baseline and every report's summary. */
-  runReports(runId: string): Observable<QitsRunReportsDto> {
-    return this.get<QitsRunReportsDto>(`${run(runId)}/reports`);
-  }
-
-  /** `GET /ci/api/runs/{runId}/reports/{reportId}` — one report with its payload. */
-  report(runId: string, reportId: string): Observable<QitsReport> {
-    return this.get<QitsReport>(`${run(runId)}/reports/${encodeURIComponent(reportId)}`);
-  }
-
-  /** `GET /ci/api/runs/{runId}/baseline` — the release this run is compared with, or null. */
-  baseline(runId: string): Observable<QitsReportBaseline | null> {
-    return this.get<{ baseline: QitsReportBaseline | null }>(`${run(runId)}/baseline`).pipe(
-      map((body) => body?.baseline ?? null),
-    );
-  }
-
-  /** `GET /ci/api/runs/{runId}/baseline/reports/{kind}` — the baseline run's reports of a kind. */
-  baselineReports(runId: string, kind: string): Observable<readonly QitsReport[]> {
-    return this.get<readonly QitsReport[] | null>(
-      `${run(runId)}/baseline/reports/${encodeURIComponent(kind)}`,
-    ).pipe(map((body) => body ?? []));
-  }
-
-  private get<T>(path: string): Observable<T> {
-    return this.http.get<T>(this.links.apiUrl('ci', path));
-  }
-}
-
-function run(runId: string): string {
-  return `${QITS_REPORTS_PATH}/${encodeURIComponent(runId)}`;
 }

@@ -112,8 +112,8 @@ if (!dist.exports?.['./package.json']) {
 
 // The testing entry point is Node-side and depends on pact and @qits/angular/testing, never the
 // reverse: the main bundle must not reach for pact, @qits/angular/testing, node: builtins or the
-// testing entry itself. It does import @qits/angular's root entry, for QITS_EVENT_SOURCE (epic
-// qits-543): every consuming app depends on @qits/angular directly, so it stays undeclared above.
+// testing entry itself. It does import @qits/angular's root entry, for `QitsExit` (work-ref.ts):
+// every consuming app depends on @qits/angular directly, so it stays undeclared above.
 const main = dist.exports?.['.']?.default;
 if (typeof main === 'string' && existsSync(resolve(DIST, main))) {
   const mainSource = readFileSync(resolve(DIST, main), 'utf8');

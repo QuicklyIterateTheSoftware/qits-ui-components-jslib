@@ -19,10 +19,6 @@ export const UI_COMPONENTS_CALLING_SYMBOLS: Readonly<
   provideQitsProjects: ['PROJECTS', 'REPOSITORIES'],
   provideQitsRepositories: ['REPOSITORIES'],
   QitsProjectRepositoryLookup: ['REPOSITORIES'],
-  provideQitsBuilds: ['ACTIVE_RUNS'],
-  QitsReportsClient: ['RUN_REPORTS'],
-  QitsRunReports: ['RUN_REPORTS'],
-  '<qits-run-reports': ['RUN_REPORTS'],
   provideQitsStandardReportKinds: ['SOURCE_FILE', 'RAW_FILE'],
   provideQitsStandardFailureInsights: ['SOURCE_FILE'],
   QitsCodePreviewInsight: ['SOURCE_FILE'],
@@ -80,7 +76,7 @@ function files(dir: string): string[] {
   return out;
 }
 
-/** A tag (`<qits-run-reports`) by its opening, any other symbol as a whole identifier. */
+/** A tag (`<qits-work-ref`) by its opening, any other symbol as a whole identifier. */
 function used(code: string, symbol: string): boolean {
   const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = symbol.startsWith('<')
@@ -92,7 +88,7 @@ function used(code: string, symbol: string): boolean {
 /**
  * `source` with its comments blanked: `<!-- -->` in a template, `//` and `/* *\/` in TypeScript,
  * where string and template literals are stepped over so a `//` in a URL is not taken for one.
- * Literals stay: an inline template is a string, and `<qits-run-reports` in it is a use.
+ * Literals stay: an inline template is a string, and `<qits-work-ref` in it is a use.
  */
 export function withoutComments(source: string, html: boolean): string {
   if (html) return source.replace(/<!--[\s\S]*?-->/g, ' ');

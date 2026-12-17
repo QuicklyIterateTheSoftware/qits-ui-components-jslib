@@ -4,9 +4,8 @@ Angular components shared across qits frontends: `QitsButton`, `QitsBadge`, `Qit
 and the application skeleton `QitsMainLayout`. Standalone, `OnPush`, self-contained styles;
 `@angular/core` and `@angular/common` are peers, and `@angular/router` for the layout's
 `<router-outlet />`. The layout's reads come over `@angular/common/http`, a subpath of a peer
-already there — nothing new to install. The build stream opens through `@qits/angular`'s
-`QITS_EVENT_SOURCE`, and `<qits-work-ref>` renders an in-app link through its `QitsExit`
-(`>= 2026.1109.234938`); the app itself depends on `@qits/angular`: this package imports it but does
+already there — nothing new to install. `<qits-work-ref>` renders an in-app link through
+`@qits/angular`'s `QitsExit` (`>= 2026.1109.234938`); the app itself depends on `@qits/angular`: this package imports it but does
 not declare it, so an app bumping this package needs that `@qits/angular` too. An in-app work link
 is an exit the app declares with `outcomes()` — `QITS_WORK_LINK`'s `{ exit, params }`. Platform
 reads go through the app's `HttpClient`; add `@qits/angular`'s `qitsBearerInterceptor` there.
@@ -67,14 +66,6 @@ the application's own. There is no default; a read or a link of this library wit
 an error that names the provider. The sidebar is the project in scope, from qits-projects, and its
 repositories, from qits-githost; with nothing to draw the layout offers one link to `/`. A non-empty
 `[links]` input draws a flat list instead, and needs no origins.
-
-`provideQitsBuilds()` adds the pending-builds bolt beside the project picker: a popover of what
-qits-ci is building and what is queued, read from `/ci/api/runs/active` on qits-ci's own origin (`QitsAppLinks.apiOrigin('ci')`) when it opens and every five
-seconds while it stays open — and nothing at all while it is closed. Each row links into the run on
-the ci host, and where qits-ci predicted the run's steps it draws them to scale as a segmented bar,
-filling against a local one-second clock with the time actually taken beside it. No provider, no
-bolt; an unreachable `/ci` is one quiet line inside the panel. `provideQitsBuildList([…])` is the
-literal form.
 
 `QitsDiffViewer` and `QitsChangeTree` are the two halves of a change view. The tree takes the
 changed files (`{ path, previousPath, changeType }`) and reports the one that was picked; the viewer
@@ -146,7 +137,7 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 | Token                   | Light                    | Dark                              | Role                                                                                  |
 | ----------------------- | ------------------------ | --------------------------------- | ------------------------------------------------------------------------------------- |
 | `surface`               | `#ffffff`                | `charcoal-brown-950`              | Page, card, panel, input and button backgrounds                                       |
-| `surface-subtle`        | `#f9fafb`                | `charcoal-brown-900`              | Code blocks, table heads, the layout bar and sidebar, a running build row             |
+| `surface-subtle`        | `#f9fafb`                | `charcoal-brown-900`              | Code blocks, table heads, the layout bar and sidebar                                   |
 | `surface-muted`         | `#f3f4f6`                | `charcoal-brown-800`              | Hover rows, the neutral badge, the secondary button                                   |
 | `surface-active`        | `#e5e7eb`                | `charcoal-brown-700`              | Pressed and current: the current nav link, an open toggle, a hovered secondary button |
 | `surface-inverse`       | `#1f2937`                | `charcoal-brown-100`              | The primary button: a fill in the opposite scheme                                     |
@@ -167,7 +158,7 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 | `accent-line`           | `#bfdbfe`                | `ocean-deep-800`                  | Info badge border                                                                     |
 | `accent-muted`          | `#93a3c8`                | `ocean-deep-600`                  | A progress step past its expected duration: quieter than accent                       |
 | `focus-ring`            | `#3b82f6`                | `ocean-deep-400`                  | Focus outline                                                                         |
-| `danger`                | `#b91c1c`                | `cinnabar-300`                    | Failure text and marks, the danger tone, the queued-builds count                      |
+| `danger`                | `#b91c1c`                | `cinnabar-300`                    | Failure text and marks, the danger tone                                               |
 | `danger-soft`           | `#fef2f2`                | `cinnabar-950`                    | Danger badge background, a removed diff line                                          |
 | `danger-line`           | `#fecaca`                | `cinnabar-800`                    | Danger badge border                                                                   |
 | `danger-strong`         | `#991b1b`                | `cinnabar-200`                    | Text of a removed diff line, on danger-soft                                           |
@@ -175,7 +166,7 @@ out — the translucent shadows and tint, and the violet and pink that the palet
 | `warning-soft`          | `#fffbeb`                | `sunflower-gold-950`              | Warning badge and notice background                                                   |
 | `warning-line`          | `#fde68a`                | `sunflower-gold-800`              | Warning badge and notice border                                                       |
 | `warning-strong`        | `#92400e`                | `sunflower-gold-200`              | Text of a warning notice, on warning-soft                                             |
-| `warning-fill`          | `#d97706`                | `sunflower-gold-500`              | A shape filled with the warning colour: the busy builds bolt                          |
+| `warning-fill`          | `#d97706`                | `sunflower-gold-500`              | A shape filled with the warning colour                                                |
 | `success`               | `#047857`                | `mint-leaf-400`                   | Success text and marks, the success tone                                              |
 | `success-soft`          | `#ecfdf5`                | `mint-leaf-950`                   | Success badge background, an added diff line                                          |
 | `success-line`          | `#a7f3d0`                | `mint-leaf-800`                   | Success badge border                                                                  |

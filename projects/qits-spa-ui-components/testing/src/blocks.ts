@@ -14,20 +14,15 @@ import { provideHttpClient, withFetch } from '@angular/common/http';
 import { signal, type EnvironmentProviders, type Provider, type Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { PactV4 } from '@pact-foundation/pact';
-import { firstValueFrom } from 'rxjs';
 import { addGoldenInteraction, type Via } from '@qits/angular/testing';
 import {
-  provideQitsBuilds,
   provideQitsPlatformOrigins,
   provideQitsProjects,
   provideQitsStandardReportKinds,
-  QITS_BUILDS,
-  QITS_EVENT_SOURCE,
   QITS_PROJECTS,
   QITS_REPOSITORIES,
   QITS_SCOPE,
   QitsProjectRepositoryLookup,
-  QitsReportsClient,
   QitsRepositoryRawClient,
   QitsSourceFiles,
   QitsWorkBriefs,
@@ -35,20 +30,14 @@ import {
   type QitsWorkBrief,
 } from '@qits/ui-components';
 
-import { payloadPresentOnly, providerMasters, type UiComponentsProvider } from './masters';
+import { providerMasters, type UiComponentsProvider } from './masters';
 
 /** What an application's config provides: `ApplicationConfig.providers`. */
 export type UiComponentsAppProviders = readonly (Provider | EnvironmentProviders)[];
 
 /** A feature of the library that makes a REST call, and so one block of a consumer's pacts. */
 export type UiComponentsFeature =
-  | 'PROJECTS'
-  | 'REPOSITORIES'
-  | 'ACTIVE_RUNS'
-  | 'RUN_REPORTS'
-  | 'SOURCE_FILE'
-  | 'RAW_FILE'
-  | 'WORK_BRIEFS';
+  'PROJECTS' | 'REPOSITORIES' | 'SOURCE_FILE' | 'RAW_FILE' | 'WORK_BRIEFS';
 
 /** Who is pacting, through which library version, with which providers. */
 export interface UiComponentsPactContext {
@@ -58,9 +47,8 @@ export interface UiComponentsPactContext {
   readonly via: Via;
   /**
    * The application's own providers (`appConfig.providers`), which the real clients are built
-   * from; the block overrides only the platform origins (to point at the mock server), the scope where
-   * it needs a project, and the builds' event stream (off). Default:
-   * {@link uiComponentsDefaultProviders}.
+   * from; the block overrides only the platform origins (to point at the mock server) and the
+   * scope where it needs a project. Default: {@link uiComponentsDefaultProviders}.
    */
   readonly providers?: UiComponentsAppProviders;
   /** Where the golden-master packages are looked up from; default: the cwd. */
@@ -87,7 +75,6 @@ export function uiComponentsDefaultProviders(): UiComponentsAppProviders {
     provideHttpClient(withFetch()),
     provideQitsPlatformOrigins({ platformDomain: 'qits.example.com' }),
     provideQitsProjects(),
-    provideQitsBuilds(),
     provideQitsStandardReportKinds(),
   ];
 }
@@ -96,9 +83,6 @@ export function uiComponentsDefaultProviders(): UiComponentsAppProviders {
 export const UI_COMPONENTS_TRIGGERS = {
   PROJECTS: 'show-project-picker',
   REPOSITORIES: 'show-project-repositories',
-  ACTIVE_RUNS: 'show-active-builds',
-  RUN_REPORTS: 'show-run-reports',
-  RUN_REPORT: 'open-run-report',
   SOURCE_FILE: 'preview-failure-source',
   RAW_FILE: 'show-screenshot',
   WORK_BRIEFS: 'show-work-brief',
@@ -119,55 +103,6 @@ const REPOSITORIES_CONSUMES = [
   'entries[].repository.component',
   'wrapper.repositoryId',
 ];
-
-const ACTIVE_RUNS_STATE = 'a commit with a run in flight';
-/**
- * `toBuild` also reads `expectedStepDurationsMillis`, `steps` and `live`, all optional. The state
- * records them as `null`, `[]` and `null`, and binding those would pin "no prediction, no steps"
- * on every provider answer, so they stay unbound until qits-ci records a run that has them.
- */
-const ACTIVE_RUNS_CONSUMES = [
-  'runs[].id',
-  'runs[].repoName',
-  'runs[].branch',
-  'runs[].status',
-  'runs[].configPath',
-  'runs[].commitSha',
-  'runs[].createdAt',
-  'runs[].startedAt',
-];
-
-const RUN_REPORTS_STATE = 'a run with reports: failing tests and coverage';
-/** `QitsReportSummary`: what the area, its highlights strip and each section read of a report. */
-const SUMMARY = [
-  'id',
-  'kind',
-  'kindVersion',
-  'stepIndex',
-  'highlights',
-  'baselineRunId',
-  'baselineVersion',
-  'payloadBytes',
-  'submittedAt',
-];
-const RUN_REPORTS_CONSUMES = [
-  'runId',
-  'commitSha',
-  'releaseRequestId',
-  'baseline.version',
-  'baseline.runId',
-  'baseline.releaseRequestId',
-  'baseline.tagSha',
-  ...SUMMARY.map((field) => `reports[].${field}`),
-];
-const RUN_REPORT_CONSUMES = [...SUMMARY, 'payload'];
-/**
- * A baseline run's report is drawn beside the run's own by kind and step; the state records it
- * with no baseline of its own (`baselineRunId`/`baselineVersion` null), which is no shape to pin.
- */
-const BASELINE_REPORTS_CONSUMES = SUMMARY.filter((field) => !field.startsWith('baseline'))
-  .concat('payload')
-  .map((field) => `[].${field}`);
 
 const SOURCE_FILE_STATES = {
   'a repository with files on main': 'file',
@@ -205,12 +140,7 @@ async function inBed<T>(
 ): Promise<T> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [
-      ...(context.providers ?? uiComponentsDefaultProviders()),
-      // The builds' event stream is not REST and is no part of these pacts.
-      { provide: QITS_EVENT_SOURCE, useValue: null },
-      ...overrides,
-    ],
+    providers: [...(context.providers ?? uiComponentsDefaultProviders()), ...overrides],
   });
   try {
     return await body();
@@ -332,106 +262,6 @@ export const UI_COMPONENTS_REPOSITORIES: UiComponentsBlock = {
           check(lookup.length === scoped.length, 'the two readers disagree on the listing');
         },
       ),
-    );
-  },
-};
-
-/** `GET /ci/api/runs/active`, by `QITS_BUILDS` on qits-ci's origin, its event stream off. */
-export const UI_COMPONENTS_ACTIVE_RUNS: UiComponentsBlock = {
-  feature: 'ACTIVE_RUNS',
-  provider: 'qits-ci-service',
-  operations: ['listActiveRuns'],
-  pact: (pact, context) =>
-    addGoldenInteraction(pact, providerMasters('qits-ci-service', context.from), {
-      provider: 'qits-ci-service',
-      state: ACTIVE_RUNS_STATE,
-      operationId: 'listActiveRuns',
-      trigger: trigger(context, UI_COMPONENTS_TRIGGERS.ACTIVE_RUNS),
-      consumes: ACTIVE_RUNS_CONSUMES,
-      via: context.via,
-    }).executeTest((server) =>
-      inBed(context, [originsAt(server.url)], async () => {
-        const source = TestBed.inject(QITS_BUILDS);
-        const runs = await settled(() => answered(source, source.runs()), 'the active runs');
-        check(runs.length > 0, 'no active run listed');
-        check(
-          runs.every((run) => run.id && run.repoName && run.status && run.configPath),
-          'an active run without id, repository, status or pipeline',
-        );
-      }),
-    ),
-};
-
-/**
- * `<qits-run-reports>`' three reads through `QitsReportsClient` on qits-ci's origin: the run's
- * summaries when the area shows, and one report with its baseline's reports of that kind when a
- * section opens. A report's `payload` is bound as present only (see `payloadPresentOnly`).
- */
-export const UI_COMPONENTS_RUN_REPORTS: UiComponentsBlock = {
-  feature: 'RUN_REPORTS',
-  provider: 'qits-ci-service',
-  operations: ['listRunReports', 'getRunReport', 'listRunBaselineReports'],
-  pact: async (pact, context) => {
-    const masters = payloadPresentOnly(providerMasters('qits-ci-service', context.from), [
-      'getRunReport',
-      'listRunBaselineReports',
-    ]);
-    const params = masters.operation(RUN_REPORTS_STATE, 'listRunReports').params;
-    const runId = params['runId'];
-    const reportId = params['reportId'];
-    const add = (operationId: string, interaction: string, consumes: readonly string[]) =>
-      addGoldenInteraction(pact, masters, {
-        provider: 'qits-ci-service',
-        state: RUN_REPORTS_STATE,
-        operationId,
-        trigger: trigger(context, interaction),
-        consumes,
-        via: context.via,
-      });
-    const client = () => TestBed.inject(QitsReportsClient);
-
-    await add(
-      'listRunReports',
-      UI_COMPONENTS_TRIGGERS.RUN_REPORTS,
-      RUN_REPORTS_CONSUMES,
-    ).executeTest((server) =>
-      inBed(context, [originsAt(server.url)], async () => {
-        const run = await firstValueFrom(client().runReports(runId));
-        check(run.runId === runId, 'the summaries are of another run');
-        check(run.reports.length > 0, 'the run lists no report');
-        // The mock server answers one summary per recorded shape, not every recorded summary.
-        check(
-          run.reports.every((r) => r.id && r.kind && Array.isArray(r.highlights)),
-          'a summary without id, kind or highlights',
-        );
-      }),
-    );
-    await add('getRunReport', UI_COMPONENTS_TRIGGERS.RUN_REPORT, RUN_REPORT_CONSUMES).executeTest(
-      (server) =>
-        inBed(context, [originsAt(server.url)], async () => {
-          const report = await firstValueFrom(client().report(runId, reportId));
-          check(report.id === reportId, 'the report is another one');
-          check(report.payload && typeof report.payload === 'object', 'the report has no payload');
-        }),
-    );
-    // The kind is the recorded path's last segment: the state recorded the baseline of one kind.
-    const kind = masters
-      .operation(RUN_REPORTS_STATE, 'listRunBaselineReports')
-      .path.split('/')
-      .pop() as string;
-    await add(
-      'listRunBaselineReports',
-      UI_COMPONENTS_TRIGGERS.RUN_REPORT,
-      BASELINE_REPORTS_CONSUMES,
-    ).executeTest((server) =>
-      inBed(context, [originsAt(server.url)], async () => {
-        const reports = await firstValueFrom(client().baselineReports(runId, kind));
-        check(reports.length > 0, 'the baseline has no report of the kind');
-        check(
-          reports.every((r) => r.kind === kind),
-          'a baseline report of another kind',
-        );
-      }),
     );
   },
 };
@@ -560,8 +390,6 @@ export const UI_COMPONENTS_WORK_BRIEFS: UiComponentsBlock = {
 export const UI_COMPONENTS_BLOCKS: Readonly<Record<UiComponentsFeature, UiComponentsBlock>> = {
   PROJECTS: UI_COMPONENTS_PROJECTS,
   REPOSITORIES: UI_COMPONENTS_REPOSITORIES,
-  ACTIVE_RUNS: UI_COMPONENTS_ACTIVE_RUNS,
-  RUN_REPORTS: UI_COMPONENTS_RUN_REPORTS,
   SOURCE_FILE: UI_COMPONENTS_SOURCE_FILE,
   RAW_FILE: UI_COMPONENTS_RAW_FILE,
   WORK_BRIEFS: UI_COMPONENTS_WORK_BRIEFS,

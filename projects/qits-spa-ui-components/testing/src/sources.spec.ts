@@ -7,21 +7,21 @@ import { uiComponentsSymbolUses, withoutComments } from './sources';
 describe('withoutComments', () => {
   it('drops line and block comments but keeps strings, URLs and inline templates', () => {
     const code = [
-      '// provideQitsBuilds() is not called here',
+      '// provideQitsRepositories() is not called here',
       '/* nor QitsSourceFiles */',
       "const url = 'https://example.test/x'; // QitsRepositoryRawClient",
-      'const template = `<qits-run-reports [runId]="id" /> // kept: inside a literal`;',
+      'const template = `<qits-work-ref [qualifiedId]="id" /> // kept: inside a literal`;',
       'const s = "a \\" quote"; provideQitsProjects();',
     ].join('\n');
     const kept = withoutComments(code, false);
-    expect(kept).not.toMatch(/provideQitsBuilds|QitsSourceFiles|QitsRepositoryRawClient/);
+    expect(kept).not.toMatch(/provideQitsRepositories|QitsSourceFiles|QitsRepositoryRawClient/);
     expect(kept).toContain("'https://example.test/x'");
-    expect(kept).toContain('<qits-run-reports [runId]="id" /> // kept: inside a literal');
+    expect(kept).toContain('<qits-work-ref [qualifiedId]="id" /> // kept: inside a literal');
     expect(kept).toContain('provideQitsProjects();');
   });
 
   it('drops a template comment', () => {
-    expect(withoutComments('<!-- <qits-run-reports /> --><p></p>', true)).not.toContain('qits-run');
+    expect(withoutComments('<!-- <qits-work-ref /> --><p></p>', true)).not.toContain('qits-work');
   });
 });
 
@@ -32,15 +32,15 @@ describe('uiComponentsSymbolUses', () => {
 
   it('finds whole symbols and tags in application files, never in specs or stories', () => {
     mkdirSync(join(root, 'run'));
-    writeFileSync(join(root, 'run/run-page.html'), '<qits-run-reports [runId]="r" />');
+    writeFileSync(join(root, 'run/run-page.html'), '<qits-work-ref [qualifiedId]="r" />');
     writeFileSync(
       join(root, 'run/run-page.ts'),
-      'inject(QitsReportsClientFake); provideQitsProjects()',
+      'inject(QitsSourceFilesFake); provideQitsProjects()',
     );
-    writeFileSync(join(root, 'run/run-page.spec.ts'), 'QitsReportsClient; QitsSourceFiles');
+    writeFileSync(join(root, 'run/run-page.spec.ts'), 'QitsSourceFiles; QitsWorkBriefs');
     writeFileSync(join(root, 'run/x.stories.ts'), 'QitsRepositoryRawClient');
-    writeFileSync(join(root, 'run/notes.md'), 'provideQitsBuilds');
+    writeFileSync(join(root, 'run/notes.md'), 'provideQitsRepositories');
     const uses = uiComponentsSymbolUses(root).map((use) => use.symbol);
-    expect(uses.sort()).toEqual(['<qits-run-reports', 'provideQitsProjects']);
+    expect(uses.sort()).toEqual(['<qits-work-ref', 'provideQitsProjects']);
   });
 });

@@ -1,5 +1,4 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { of } from 'rxjs';
 
 import {
   QITS_ENTITY_CHANGES_KIND,
@@ -20,14 +19,7 @@ import {
   type EntityChangesState,
 } from './fixtures/entity-changes/entity-changes-states';
 import { QITS_MERMAID_LOADER, type QitsMermaid } from './mermaid-diagram';
-import {
-  provideQitsStandardReportKinds,
-  QITS_REPORT_KINDS,
-  QitsReportsClient,
-  type QitsReport,
-  type QitsRunReportsDto,
-} from './reports';
-import { QitsRunReports } from './run-reports';
+import { provideQitsStandardReportKinds, QITS_REPORT_KINDS } from './reports';
 
 function clean(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
@@ -277,40 +269,6 @@ describe('QitsEntityChangesReport', () => {
 });
 
 describe('the entity-changes registration', () => {
-  const run: QitsRunReportsDto = {
-    runId: 'run-1',
-    commitSha: '3f9c2e1a7b5d',
-    releaseRequestId: 'rr-1',
-    baseline: entityChangesContext(true).baseline,
-    reports: [],
-  };
-
-  function client(report: QitsReport): Partial<QitsReportsClient> {
-    return {
-      origin: () => of(''),
-      runReports: () => of({ ...run, reports: [{ ...report, payload: undefined } as QitsReport] }),
-      report: () => of(report),
-      baselineReports: () => of([]),
-    };
-  }
-
-  function setup(report: QitsReport): ComponentFixture<QitsRunReports> {
-    TestBed.configureTestingModule({
-      providers: [
-        provideQitsStandardReportKinds(),
-        { provide: QitsReportsClient, useValue: client(report) },
-        {
-          provide: QITS_MERMAID_LOADER,
-          useValue: async () => stubMermaid() as QitsMermaid,
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(QitsRunReports);
-    fixture.componentRef.setInput('runId', 'run-1');
-    fixture.detectChanges();
-    return fixture;
-  }
-
   it('is entity-changes v1, titled Entities, and among the standard kinds', () => {
     expect(QITS_ENTITY_CHANGES_KIND).toBe('entity-changes');
     expect(QITS_ENTITY_CHANGES_REPORT_KIND).toEqual({
@@ -331,50 +289,5 @@ describe('the entity-changes registration', () => {
     expect(kinds.find((kind) => kind.kind === 'entity-changes')).toBe(
       QITS_ENTITY_CHANGES_REPORT_KIND,
     );
-  });
-
-  it('is drawn by <qits-run-reports> through its outlet, with no other change', () => {
-    const report = {
-      ...CHANGED.report,
-      highlights: [
-        {
-          severity: 'warn',
-          text: 'Entities changed since 2026.1003.52637: +1 ~1 −1 tables',
-          metric: null,
-          value: null,
-          delta: null,
-        },
-      ],
-    };
-    const fixture = setup(report);
-    expect(text(fixture, 'section.report[data-kind="entity-changes"] .toggle')).toContain(
-      'Entities',
-    );
-    click(fixture, 'section.report[data-kind="entity-changes"] .toggle');
-    expect(has(fixture, 'qits-entity-changes-report')).toBe(true);
-    expect(texts(fixture, 'qits-entity-changes-report .unit-name')).toEqual(['ci']);
-    expect(texts(fixture, 'qits-entity-changes-report .column-changed')).toEqual([
-      '~ kind: string, not null, 64 → string, not null, 32',
-    ]);
-  });
-
-  it('falls back to the highlights for a payload of version 2', () => {
-    const report = {
-      ...entityChangesReport('r-entities-v2', { units: [] }, 2),
-      highlights: [
-        {
-          severity: 'info',
-          text: 'Entity diagram is new: 7 tables in 1 units',
-          metric: null,
-          value: null,
-          delta: null,
-        },
-      ],
-    };
-    const fixture = setup(report);
-    const section = all(fixture, 'section.report')[0];
-    expect(section.textContent).toContain('Entity diagram is new: 7 tables in 1 units');
-    expect(section.textContent).toContain('No view for this report kind here.');
-    expect(has(fixture, 'qits-entity-changes-report')).toBe(false);
   });
 });

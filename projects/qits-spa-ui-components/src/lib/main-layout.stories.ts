@@ -10,7 +10,6 @@ import {
 
 import { QITS_BROWSER_ORIGIN } from './app-links';
 import { QitsBadge } from './badge';
-import { provideQitsBuildList, QITS_BUILDS, type QitsBuild } from './builds';
 import { QitsCard } from './card';
 import { QitsMainLayout, type QitsNavLink } from './main-layout';
 import { QitsNavSubmenu } from './nav-submenu';
@@ -63,50 +62,6 @@ const DEMO_REPOSITORIES: readonly QitsRepository[] = [
   { id: 'r6', name: 'qits-home-app', category: 'apps' },
 ];
 
-/** An instant `seconds` ago — so the workbench's runs are as old as the page is, not as old as it. */
-function ago(seconds: number): string {
-  return new Date(Date.now() - seconds * 1000).toISOString();
-}
-
-/**
- * What qits-ci has in hand: one build under way, two waiting for a worker.
- *
- * The first two carry `expectedStepDurationsMillis`, so the panel draws their expected shape — one
- * filling against it, one waiting with the shape still empty. The third carries none, which is what
- * a pipeline nobody has measured yet looks like, and it is drawn exactly as every row was before.
- */
-const DEMO_BUILDS: readonly QitsBuild[] = [
-  {
-    id: 'run-1',
-    repoName: 'qits-ci-service',
-    branch: 'main',
-    status: 'RUNNING',
-    configPath: '.config/qits/ci-post-receive.yml',
-    commitSha: '18f7422',
-    createdAt: ago(96),
-    startedAt: ago(88),
-    // Checkout, build, test, publish: four steps of a Java service, as qits-ci has seen them.
-    expectedStepDurationsMillis: [12_000, 95_000, 60_000, 25_000],
-  },
-  {
-    id: 'run-2',
-    repoName: 'qits-eventstream-javalib',
-    branch: 'feature/bus-split',
-    status: 'QUEUED',
-    configPath: '.config/qits/ci-post-receive.yml',
-    createdAt: ago(42),
-    expectedStepDurationsMillis: [10_000, 90_000],
-  },
-  {
-    id: 'run-3',
-    repoName: 'qits-spa-ui-components',
-    branch: 'main',
-    status: 'QUEUED',
-    configPath: '.config/qits/ci-event-release.yml',
-    createdAt: ago(9),
-  },
-];
-
 /**
  * The workbench is served from `/iframe.html`, so the address says nothing about a project. A
  * literal scope stands in for the one an application reads out of its own URL.
@@ -155,27 +110,6 @@ const meta: Meta<QitsMainLayout> = {
 
 export default meta;
 type Story = StoryObj<QitsMainLayout>;
-
-/**
- * The builds popover is closed until someone opens it — that is the point of it — so the one story
- * about what is *inside* it opens it itself. Every other builds story is about the shut bolt, which
- * is what a reader actually spends their day looking at, and opening the panel there would hide the
- * state the story is documenting behind the answer to it. `canvasElement` is the story's own root,
- * which is what keeps this from finding the bolt of a neighbouring story in the docs page.
- */
-async function openTheBolt({ canvasElement }: { canvasElement: HTMLElement }): Promise<void> {
-  canvasElement.querySelector<HTMLButtonElement>('.qits-layout-builds-toggle')?.click();
-}
-
-/** A queue nobody is working through yet, long enough for the badge to stop counting exactly. */
-const QUEUED_BUILDS: readonly QitsBuild[] = Array.from({ length: 12 }, (_, index) => ({
-  id: `queued-${index}`,
-  repoName: 'qits-ci-service',
-  branch: `ticket/waiting-${index}`,
-  status: 'QUEUED',
-  configPath: '.config/qits/ci-post-receive.yml',
-  createdAt: ago(30 + index),
-}));
 
 /** A flat list of links, the current one matched against the document base. */
 export const Default: Story = { args: { links: DEMO_LINKS } };
@@ -296,108 +230,6 @@ export const ProjectsLoading: Story = {
 export const ProjectsUnavailable: Story = {
   name: 'Projects unavailable',
   decorators: [applicationConfig({ providers: [provideQitsProjectList([], { failed: true })] })],
-};
-
-/**
- * The pending-builds bolt, beside the picker, **shut** — which is how a reader meets it: something
- * is building, so the bolt is amber, and the red dot at its corner counts what has not started yet.
- * Neither reaches a screen reader, so the button's own `aria-label` says it in words: *Pending
- * builds: 1 running, 2 queued*.
- *
- * The count is kept current behind a shut panel, off the platform's own event stream, with a slow
- * interval where that stream cannot be held — `provideQitsBuilds()` is what puts all of it in the
- * bar at all.
- */
-export const WithPendingBuilds: Story = {
-  name: 'With pending builds',
-  decorators: [
-    applicationConfig({
-      providers: [provideQitsBuildList(DEMO_BUILDS), scopeAt({ project: 'qits' })],
-    }),
-  ],
-};
-
-/**
- * The queue is empty and the platform is idle. Grey-filled is an **answer** — we asked, and nothing
- * is building — and no badge at all, rather than a red dot reading zero on every page of a quiet
- * afternoon.
- */
-export const NoPendingBuilds: Story = {
-  name: 'No pending builds',
-  decorators: [applicationConfig({ providers: [provideQitsBuildList([])] })],
-};
-
-/**
- * A queue long enough that the number stops being one: past nine the badge reads `9+`, because a
- * wider dot would move the bolt and everything beside it in the bar, and "a lot" is all a badge
- * that size can honestly carry. The exact figure is in the label and in the panel.
- */
-export const QueuedBuilds: Story = {
-  name: 'A queue that outgrew its badge',
-  decorators: [
-    applicationConfig({
-      providers: [provideQitsBuildList(QUEUED_BUILDS), scopeAt({ project: 'qits' })],
-    }),
-  ],
-};
-
-/**
- * `/ci` could not be reached — the ordinary case on a host the platform does not route it on. The
- * bolt is **hollowed out**: a grey-filled one would be a confident "nothing is building", which is
- * the one thing this chrome is in no position to say, and the label reads *Pending builds:
- * unavailable*. Nothing else on the page changes, which is the whole failure mode of a header
- * affordance that reads another application; opening it says the same thing in one quiet line.
- */
-export const BuildsUnavailable: Story = {
-  name: 'Builds unavailable',
-  decorators: [applicationConfig({ providers: [provideQitsBuildList([], { failed: true })] })],
-};
-
-/**
- * Nothing has answered yet — the first paint of every chrome. Deliberately quiet: the resting grey
- * is right, because there is nothing to report and an alarm would be a claim. It is *not* reported
- * as idle to a screen reader, though; the label reads *Pending builds: checking*.
- */
-export const BuildsLoading: Story = {
-  name: 'Builds loading',
-  decorators: [
-    applicationConfig({
-      providers: [
-        {
-          provide: QITS_BUILDS,
-          useValue: { runs: signal(undefined), failed: signal(false), watch: () => undefined },
-        },
-      ],
-    }),
-  ],
-};
-
-/**
- * The popover behind the bolt. A run under way carries the info tone and a rail down its left; one
- * waiting for a worker is neutral, so the two are told apart by more than a colour.
- *
- * Under the facts, where qits-ci predicted the run's steps, its **expected shape**: the track is
- * divided per step in proportion to how long each is expected to take, with a seam at every
- * boundary, and it fills left to right against a local clock. Beside it, what the run has actually
- * taken so far — ticking, once a second, while the panel is open and never otherwise. A run of a
- * pipeline nobody has measured yet gets no bar at all, which is the third row here.
- *
- * Every row is the way into that run in qits-ci — a full-document link, because that is another
- * application on a host of its own. This story names a ci host, so the rows are links; on a
- * platform that names none they are the same four facts as text.
- *
- * The panel is opened here by the story, because a closed popover documents nothing. In an
- * application it opens on the bolt, closes on Escape or a click outside, and asks qits-ci at the
- * panel's own five-second rate only while it is open.
- */
-export const BuildsPanel: Story = {
-  name: 'The builds panel',
-  decorators: [
-    applicationConfig({
-      providers: [provideQitsBuildList(DEMO_BUILDS), scopeAt({ project: 'qits' })],
-    }),
-  ],
-  play: openTheBolt,
 };
 
 /**

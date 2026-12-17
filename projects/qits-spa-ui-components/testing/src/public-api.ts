@@ -6,7 +6,7 @@
  * declared by this package, not even as an optional peer (npm would resolve one on every bump).
  */
 export * from './blocks';
-export { UI_COMPONENTS_PROVIDERS, payloadPresentOnly, providerMasters } from './masters';
+export { UI_COMPONENTS_PROVIDERS, providerMasters } from './masters';
 export type { UiComponentsProvider } from './masters';
 export * from './sources';
 export * from './ui-components-pact';

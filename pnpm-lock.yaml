@@ -59,9 +59,6 @@ importers:
       '@qits/angular':
         specifier: 2026.1207.182220
         version: 2026.1207.182220(34f714eec35d44626ad04a0c6549402a)
-      '@qits/ci-golden-masters':
-        specifier: 2026.1210.142431
-        version: 2026.1210.142431
       '@qits/githost-golden-masters':
         specifier: 2026.1217.92235
         version: 2026.1217.92235
@@ -2109,9 +2106,6 @@ packages:
         optional: true
       yaml:
         optional: true
-
-  '@qits/ci-golden-masters@2026.1210.142431':
-    resolution: {integrity: sha512-jpXkPOzokTbT97HUNvUjcwYMmgRzujt9mpfCk2jnZgwu3g7Qheyk3VpJp4OleOBe/Jnp23K8wH/QIyE7/YIubQ==}
 
   '@qits/githost-golden-masters@2026.1217.92235':
     resolution: {integrity: sha512-Yisd4ieC7wtc3FbHbw9E2qgIjKGnSqRdy5cgYDmA6YwHxMwrx3GiRamYi+0QhhscmqrZFw6F0RV8rw9zCj8sWQ==}
@@ -7624,8 +7618,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - zone.js
-
-  '@qits/ci-golden-masters@2026.1210.142431': {}
 
   '@qits/githost-golden-masters@2026.1217.92235': {}
 
