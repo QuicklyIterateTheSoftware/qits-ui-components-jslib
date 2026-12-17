@@ -126,7 +126,7 @@ export function provideQitsProjects(options?: { readonly url?: string }): Enviro
     { provide: QITS_PROJECTS, useFactory: () => new HttpProjectsSource(options?.url) },
     provideQitsRepositories(),
     // The origins are checked at startup, not at the first read: a missing provider is an error.
-    // Also with `url` given: the repositories read beside it still goes to qits-projects' origin.
+    // Also with `url` given: the repositories read beside it goes to qits-githost's origin.
     provideEnvironmentInitializer(() => injectQitsPlatformOrigins()),
   ]);
 }

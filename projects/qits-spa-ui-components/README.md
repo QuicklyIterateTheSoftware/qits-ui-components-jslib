@@ -64,9 +64,9 @@ each destination is a separate application on its own host.
 `provideQitsPlatformOrigins(...)` says where each platform application answers:
 `https://<label>.qits.example.com`, the landing app at `https://qits.example.com`, or an object of
 the application's own. There is no default; a read or a link of this library without it fails with
-an error that names the provider. The sidebar is the project in scope and its repositories, on
-qits-projects; with nothing to draw the layout offers one link to `/`. A non-empty `[links]` input
-draws a flat list instead, and needs no origins.
+an error that names the provider. The sidebar is the project in scope, from qits-projects, and its
+repositories, from qits-githost; with nothing to draw the layout offers one link to `/`. A non-empty
+`[links]` input draws a flat list instead, and needs no origins.
 
 `provideQitsBuilds()` adds the pending-builds bolt beside the project picker: a popover of what
 qits-ci is building and what is queued, read from `/ci/api/runs/active` on qits-ci's own origin (`QitsAppLinks.apiOrigin('ci')`) when it opens and every five

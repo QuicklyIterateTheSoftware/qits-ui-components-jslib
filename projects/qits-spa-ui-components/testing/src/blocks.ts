@@ -111,7 +111,7 @@ const PROJECTS_CONSUMES = [
   'entries[].project.name',
 ];
 
-const REPOSITORIES_STATE = 'a project with repositories in components';
+const REPOSITORIES_STATE = 'a project with a wrapper repository';
 const REPOSITORIES_CONSUMES = [
   'entries[].repository.id',
   'entries[].repository.name',
@@ -248,11 +248,11 @@ const trigger = (context: UiComponentsPactContext, interaction: string) =>
 /** `GET /projects/api/projects`, by `QITS_PROJECTS` on qits-projects' origin. */
 export const UI_COMPONENTS_PROJECTS: UiComponentsBlock = {
   feature: 'PROJECTS',
-  provider: 'qits-projects-service',
+  provider: 'qits-projects-goservice',
   operations: ['listProjects'],
   pact: (pact, context) =>
-    addGoldenInteraction(pact, providerMasters('qits-projects-service', context.from), {
-      provider: 'qits-projects-service',
+    addGoldenInteraction(pact, providerMasters('qits-projects-goservice', context.from), {
+      provider: 'qits-projects-goservice',
       state: PROJECTS_STATE,
       operationId: 'listProjects',
       trigger: trigger(context, UI_COMPONENTS_TRIGGERS.PROJECTS),
@@ -272,17 +272,17 @@ export const UI_COMPONENTS_PROJECTS: UiComponentsBlock = {
 };
 
 /**
- * `GET /projects/api/projects/{projectId}/repositories`, by both of the library's readers: the
+ * `GET /githost/api/projects/{projectId}/repositories`, by both of the library's readers: the
  * scoped `QITS_REPOSITORIES` (with the state's project in scope) and `QitsProjectRepositoryLookup`.
  * One request, one interaction: the two send the same call.
  */
 export const UI_COMPONENTS_REPOSITORIES: UiComponentsBlock = {
   feature: 'REPOSITORIES',
-  provider: 'qits-projects-service',
-  operations: ['listProjectRepositories'],
+  provider: 'qits-githost-goservice',
+  operations: ['listProjectRepositoryRecords'],
   pact: (pact, context) => {
-    const masters = providerMasters('qits-projects-service', context.from);
-    const projectId = masters.operation(REPOSITORIES_STATE, 'listProjectRepositories').params[
+    const masters = providerMasters('qits-githost-goservice', context.from);
+    const projectId = masters.operation(REPOSITORIES_STATE, 'listProjectRepositoryRecords').params[
       'projectId'
     ];
     const scope: QitsScopeSource = {
@@ -293,9 +293,9 @@ export const UI_COMPONENTS_REPOSITORIES: UiComponentsBlock = {
       select: () => undefined,
     };
     return addGoldenInteraction(pact, masters, {
-      provider: 'qits-projects-service',
+      provider: 'qits-githost-goservice',
       state: REPOSITORIES_STATE,
-      operationId: 'listProjectRepositories',
+      operationId: 'listProjectRepositoryRecords',
       trigger: trigger(context, UI_COMPONENTS_TRIGGERS.REPOSITORIES),
       consumes: REPOSITORIES_CONSUMES,
       via: context.via,
@@ -522,16 +522,16 @@ export const UI_COMPONENTS_RAW_FILE: UiComponentsBlock = {
  */
 export const UI_COMPONENTS_WORK_BRIEFS: UiComponentsBlock = {
   feature: 'WORK_BRIEFS',
-  provider: 'qits-projects-service',
+  provider: 'qits-projects-goservice',
   operations: ['listProjectWorkBriefs'],
   pact: (pact, context) => {
-    const masters = providerMasters('qits-projects-service', context.from);
+    const masters = providerMasters('qits-projects-goservice', context.from);
     const { projectId, epicQualifiedId, ticketQualifiedId, unknownQualifiedId } = masters.operation(
       WORK_BRIEFS_STATE,
       'listProjectWorkBriefs',
     ).params;
     return addGoldenInteraction(pact, masters, {
-      provider: 'qits-projects-service',
+      provider: 'qits-projects-goservice',
       state: WORK_BRIEFS_STATE,
       operationId: 'listProjectWorkBriefs',
       trigger: trigger(context, UI_COMPONENTS_TRIGGERS.WORK_BRIEFS),

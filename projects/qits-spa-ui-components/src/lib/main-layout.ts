@@ -130,7 +130,7 @@ interface QitsNavRow {
  * is drawn as given. Without it, the sidebar is the project in scope and its repositories by
  * group: every SPA shares one URL grammar — `/<project>/<component>/<repository>/…`, and the
  * archetype category in that middle segment for a repository the platform gives no component.
- * Which repositories exist is qits-projects' answer, asked for through `QITS_REPOSITORIES`; what is
+ * Which repositories exist is qits-githost's answer, asked for through `QITS_REPOSITORIES`; what is
  * in scope is the address's, read through `QITS_SCOPE`; where qits-projects answers is the platform
  * origins (`provideQitsPlatformOrigins`). Nothing of the three is compiled in.
  *
@@ -169,7 +169,7 @@ interface QitsNavRow {
  * `sidebar()` below builds the rows: Project and "Project setup" for the project in scope, then
  * one heading per component (or archetype category) with a row per repository. Their hrefs are on
  * qits-projects' page origin (`QitsAppLinks.href('projects', path, scope)`). A new sidebar group
- * is a component, so it appears the moment qits-projects records one on a repository row — nothing
+ * is a component, so it appears the moment qits-githost records one on a repository row — nothing
  * to release here. The seven archetype categories are the legacy grouping and a closed set:
  * changing them means `RepositoryArchetype` in qits-projects and `QITS_CATEGORIES` in `scope.ts`.
  * An application's own sub-menu is `<ng-template qitsNavSubmenu>` in its shell.

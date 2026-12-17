@@ -43,7 +43,7 @@ describe('provideQitsProjects across origins', () => {
     expect(TestBed.inject(QITS_PROJECTS).projects()).toHaveLength(1);
 
     const repositories = http().expectOne(
-      `https://projects.qits.example${QITS_REPOSITORIES_URL}/p1/repositories`,
+      `https://githost.qits.example${QITS_REPOSITORIES_URL}/p1/repositories`,
     );
     expect(repositories.request.withCredentials).toBe(false);
   });

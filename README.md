@@ -310,8 +310,9 @@ bootstrapApplication(App, {
 None of the reads is relative to the SPA's base href, deliberately unlike the platform's
 `api/config.json` convention of a SPA reading from its own backend: a SPA asking its own backend
 would be asking a service that knows what it does and nothing about what is deployed beside it.
-Every application answers on **its own host only**, so the projects reads go to qits-projects' own
-origin, through the app's `HttpClient`, whose `qitsBearerInterceptor` signs them with the bearer.
+Every application answers on **its own host only**, so the project list goes to qits-projects' own
+origin and the repository listing to qits-githost's, through the app's `HttpClient`, whose
+`qitsBearerInterceptor` signs them with the bearer.
 
 **`provideQitsPlatformOrigins(...)`** says where each application answers. There is no default and
 nothing is guessed: a read or a link of this library without it fails with an error that names the
@@ -328,9 +329,9 @@ they are first injected. Two forms:
 
 **`provideQitsProjects()`** issues one `GET /projects/api/projects` and installs
 `QITS_REPOSITORIES` beside it: the repositories of whatever project is in scope, one `GET
-/projects/api/projects/{id}/repositories` per project and none at all while none is open. Leaving a
-project cancels a read still in flight. Each row carries its `component` where qits-projects records
-one — that is what the sidebar groups by and what the address spells — and its archetype, mapped
+/githost/api/projects/{id}/repositories` on qits-githost's origin per project and none at all while
+none is open. Leaving a project cancels a read still in flight. Each row carries its `component`
+where qits-githost records one — that is what the sidebar groups by and what the address spells — and its archetype, mapped
 through a table copied here rather than imported: `SERVICE`→`services`, `DAEMON`→`daemons`,
 `LIBRARY`→`libs`, `APP`→`apps`, `FRONTEND`→`frontends`, `CLI`→`cli`, `IMAGE`→`images`. This library
 depends on no
@@ -754,18 +755,18 @@ do not hold — a provider moved into a route, out of `appConfig`'s sight, canno
 
 | Feature        | Turned on by                                                                                              | Provider / operations                                                      | `qits-trigger.interaction`            |
 | -------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------- |
-| `PROJECTS`     | `QITS_PROJECTS` (`provideQitsProjects`)                                                                   | qits-projects-service `listProjects`                                       | `show-project-picker`                 |
-| `REPOSITORIES` | `QITS_PROJECTS`/`QITS_REPOSITORIES`, `QitsProjectRepositoryLookup`                                        | qits-projects-service `listProjectRepositories`                            | `show-project-repositories`           |
+| `PROJECTS`     | `QITS_PROJECTS` (`provideQitsProjects`)                                                                   | qits-projects-goservice `listProjects`                                     | `show-project-picker`                 |
+| `REPOSITORIES` | `QITS_PROJECTS`/`QITS_REPOSITORIES`, `QitsProjectRepositoryLookup`                                        | qits-githost-goservice `listProjectRepositoryRecords`                      | `show-project-repositories`           |
 | `ACTIVE_RUNS`  | `QITS_BUILDS` (`provideQitsBuilds`)                                                                       | qits-ci-service `listActiveRuns`                                           | `show-active-builds`                  |
 | `RUN_REPORTS`  | `<qits-run-reports`, `QitsRunReports`, `QitsReportsClient` in sources                                     | qits-ci-service `listRunReports`, `getRunReport`, `listRunBaselineReports` | `show-run-reports`, `open-run-report` |
 | `SOURCE_FILE`  | the code-preview failure insight (`provideQitsStandardReportKinds`)                                       | qits-githost-goservice `getRepositoryFile` (the file and its three 404s)   | `preview-failure-source`              |
 | `RAW_FILE`     | the screenshots report kind (`provideQitsStandardReportKinds`)                                            | qits-githost-goservice `getRaw` (`image/png` bytes)                        | `show-screenshot`                     |
-| `WORK_BRIEFS`  | `QitsWorkBriefs`, `QitsWorkRef`, `QitsCommitMessage`, `<qits-work-ref`, `<qits-commit-message` in sources | qits-projects-service `listProjectWorkBriefs`                              | `show-work-brief`                     |
+| `WORK_BRIEFS`  | `QitsWorkBriefs`, `QitsWorkRef`, `QitsCommitMessage`, `<qits-work-ref`, `<qits-commit-message` in sources | qits-projects-goservice `listProjectWorkBriefs`                            | `show-work-brief`                     |
 
 A consumer adds, as devDependencies, `@pact-foundation/pact` (17.1.4) and `@qits/angular` — which
 this package deliberately does not declare, not even as optional peers — and the golden-master
 package of each provider it calls:
-`@qits/projects-golden-masters`, `@qits/ci-golden-masters`, `@qits/githost-golden-masters`. Each block is exported on its own too (`UI_COMPONENTS_BLOCKS`), and
+`@qits/projects-goservice-golden-masters`, `@qits/ci-golden-masters`, `@qits/githost-golden-masters`. Each block is exported on its own too (`UI_COMPONENTS_BLOCKS`), and
 this repository's own spec runs every one of them against a mock server, so the rows stay checked
 here; it commits no pact of its own.
 

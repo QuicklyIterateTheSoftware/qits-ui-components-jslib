@@ -96,11 +96,14 @@ describe('runUiComponentsPact', () => {
     process.env[SWITCH] = 'true';
     const result = await run('qits-demo-frontend', providers);
     expect(result.features).toEqual(['PROJECTS', 'REPOSITORIES']);
-    expect(Object.keys(result.files)).toEqual(['qits-projects-service']);
+    expect(Object.keys(result.files).sort()).toEqual([
+      'qits-githost-goservice',
+      'qits-projects-goservice',
+    ]);
 
-    const projects = committed('qits-demo-frontend', 'qits-projects-service');
+    const projects = committed('qits-demo-frontend', 'qits-projects-goservice');
     expect(projects.consumer.name).toBe('qits-demo-frontend');
-    expect(projects.provider.name).toBe('qits-projects-service');
+    expect(projects.provider.name).toBe('qits-projects-goservice');
     const picker = projects.interactions.find(
       (i: { description: string }) => i.description === 'show-project-picker: listProjects',
     );
@@ -110,7 +113,11 @@ describe('runUiComponentsPact', () => {
       app: 'qits-demo-frontend',
       interaction: 'show-project-picker',
     });
-    expect(committed('qits-demo-frontend', 'qits-projects-service').interactions).toHaveLength(2);
+    expect(projects.interactions).toHaveLength(1);
+    const repositories = committed('qits-demo-frontend', 'qits-githost-goservice');
+    expect(repositories.interactions.map((i: { description: string }) => i.description)).toEqual([
+      'show-project-repositories: listProjectRepositoryRecords',
+    ]);
 
     delete process.env[SWITCH];
     await run('qits-demo-frontend', providers);

@@ -71,9 +71,8 @@ describe('@qits/ui-components/testing blocks', () => {
       written(provider)
         .interactions.map((i) => i.description)
         .sort();
-    expect(descriptions('qits-projects-service')).toEqual([
+    expect(descriptions('qits-projects-goservice')).toEqual([
       'show-project-picker: listProjects',
-      'show-project-repositories: listProjectRepositories',
       'show-work-brief: listProjectWorkBriefs',
     ]);
     expect(descriptions('qits-ci-service')).toEqual([
@@ -88,13 +87,14 @@ describe('@qits/ui-components/testing blocks', () => {
       'preview-failure-source: getRepositoryFile',
       'preview-failure-source: getRepositoryFile',
       'preview-failure-source: getRepositoryFile',
+      'show-project-repositories: listProjectRepositoryRecords',
       'show-screenshot: getRaw',
     ]);
   });
 
   it('sends a projects-service query template as a ProviderState generator', () => {
     // qits-1897: the state creates random slugs, so the provider must send the ids it returned.
-    const [briefs] = written('qits-projects-service').interactions.filter(
+    const [briefs] = written('qits-projects-goservice').interactions.filter(
       (i) => i.description === 'show-work-brief: listProjectWorkBriefs',
     );
     expect(briefs.request.query).toEqual({

@@ -8,7 +8,10 @@ import { goldenMasters, type GoldenMasters } from '@qits/angular/testing';
  * the answers its own pinned providers recorded.
  */
 export const UI_COMPONENTS_PROVIDERS = {
-  'qits-projects-service': { app: 'qits-projects', package: '@qits/projects-golden-masters' },
+  'qits-projects-goservice': {
+    app: 'qits-projects',
+    package: '@qits/projects-goservice-golden-masters',
+  },
   'qits-ci-service': { app: 'qits-ci', package: '@qits/ci-golden-masters' },
   'qits-githost-goservice': { app: 'qits-githost', package: '@qits/githost-golden-masters' },
 } as const;
@@ -20,12 +23,12 @@ export type UiComponentsProvider = keyof typeof UI_COMPONENTS_PROVIDERS;
  * The providers whose pact verification resolves a `ProviderState` generator on a query value
  * against the params its `@State` returned. Their masters keep each `{param}` query template, so
  * `addGoldenInteraction` turns it into such a generator: the mock server still gets the example
- * value, and the provider sends the ids its state really created. qits-projects-service creates
+ * value, and the provider sends the ids its state really created. qits-projects-goservice creates
  * random slugs per state (`a project with work to brief`), so a pinned example query would ask it
  * for ids that do not exist (qits-1897).
  */
 const QUERY_GENERATOR_PROVIDERS: ReadonlySet<UiComponentsProvider> = new Set([
-  'qits-projects-service',
+  'qits-projects-goservice',
 ]);
 
 /**

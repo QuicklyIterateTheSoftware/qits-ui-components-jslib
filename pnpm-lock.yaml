@@ -65,9 +65,9 @@ importers:
       '@qits/githost-golden-masters':
         specifier: 2026.1215.14125
         version: 2026.1215.14125
-      '@qits/projects-golden-masters':
-        specifier: 2026.1216.140923
-        version: 2026.1216.140923
+      '@qits/projects-goservice-golden-masters':
+        specifier: 2026.1216.163203
+        version: 2026.1216.163203
       '@storybook/addon-a11y':
         specifier: ^10.5.5
         version: 10.5.5(storybook@10.5.5(@types/react@19.2.18)(prettier@3.9.6)(react@19.2.8))
@@ -2116,8 +2116,8 @@ packages:
   '@qits/githost-golden-masters@2026.1215.14125':
     resolution: {integrity: sha512-iGudvcgtUG1E1VluqAIpMOYQTxsse3PxxVQnP+y0wPitQFW3lIPVEVddyMCauffgy6bXWjaY7rl46TGv2sNgGQ==}
 
-  '@qits/projects-golden-masters@2026.1216.140923':
-    resolution: {integrity: sha512-ADfA9bKDIlb9D51bGG5FudL/2uQQSsDDiR44RcklImwVQtZf4dZ30Uki1qftsiits6er4y7PQKXwWZRJ6W+3Lw==}
+  '@qits/projects-goservice-golden-masters@2026.1216.163203':
+    resolution: {integrity: sha512-hdvJZg3bZwfhVHEWXv2Hegj+7lxg3Rq8k2N0eZXAalS19dSh43kE0yOOUv5C2DBI27NU5JUfvK6ihf1mw0Ge5g==}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     resolution: {integrity: sha512-vRq9f4NzvbdZavhQbjkJBx7rRebDKYR9zHfO/Wg486+I7bSecdUapzCm5cyXoK+LHokTxgSq7A5baAXUZkIz0w==}
@@ -5629,7 +5629,7 @@ packages:
         optional: true
 
   vite@8.2.0:
-    resolution: {integrity: sha512-pn+CFpM0lwDeKwmOq1ZaBK/9sjorZcgqxki6MbY/jPEVd9vichIlmlD4HmQ5wdP5EgqQCFRaACBxMC7uEGc6lQ==, tarball: https://mirror.qits.wohlben.eu/npm/npmjs/vite/-/vite-8.2.0.tgz}
+    resolution: {integrity: sha512-pn+CFpM0lwDeKwmOq1ZaBK/9sjorZcgqxki6MbY/jPEVd9vichIlmlD4HmQ5wdP5EgqQCFRaACBxMC7uEGc6lQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -7629,7 +7629,7 @@ snapshots:
 
   '@qits/githost-golden-masters@2026.1215.14125': {}
 
-  '@qits/projects-golden-masters@2026.1216.140923': {}
+  '@qits/projects-goservice-golden-masters@2026.1216.163203': {}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     optional: true

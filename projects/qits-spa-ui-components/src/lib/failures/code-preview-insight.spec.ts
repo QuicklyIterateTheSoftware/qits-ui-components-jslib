@@ -303,9 +303,9 @@ describe('QitsCodePreview', () => {
 });
 
 describe('QitsCodePreview where the live listing does not cover the failure', () => {
-  const PROJECTS = 'https://projects.qits.example';
+  const GITHOST = 'https://githost.qits.example';
   const listingUrl = (projectId: string) =>
-    `${PROJECTS}/projects/api/projects/${projectId}/repositories`;
+    `${GITHOST}/githost/api/projects/${projectId}/repositories`;
   const ENTRIES = {
     entries: [
       {

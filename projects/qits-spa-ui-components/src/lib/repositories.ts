@@ -30,7 +30,7 @@ export interface QitsRepository {
 }
 
 /**
- * The archetype qits-projects records, mapped to the category the chrome groups a componentless
+ * The archetype qits-githost records, mapped to the category the chrome groups a componentless
  * repository by — and, under it, the `<category>.details` slot its children come from.
  *
  * <p><b>Copied, not imported.</b> This library depends on no qits module, so the table lives here;
@@ -47,7 +47,7 @@ const CATEGORY_OF: Readonly<Record<string, QitsCategory>> = {
   IMAGE: 'images',
 };
 
-/** The rows qits-projects answers a repository listing with, and the wrapper it names beside them. */
+/** The rows qits-githost answers a repository listing with, and the wrapper it names beside them. */
 export interface QitsRepositoryEntries {
   readonly entries?: readonly {
     readonly repository?: {
@@ -55,7 +55,7 @@ export interface QitsRepositoryEntries {
       readonly name?: string;
       readonly archetype?: string;
       /**
-       * The component, once qits-projects records one. `null` for a row that has none and absent
+       * The component, once qits-githost records one. `null` for a row that has none and absent
        * altogether from a platform released before the field existed — both mean the same here, so
        * neither is a reason to leave the row out.
        */
@@ -81,16 +81,17 @@ export interface QitsRepositoriesSource {
 export const QITS_REPOSITORIES = new InjectionToken<QitsRepositoriesSource>('QITS_REPOSITORIES');
 
 /**
- * Where a project's repositories are asked for: under this path, on **qits-projects' own origin**
- * (`QitsAppLinks.apiOrigin('projects')`), signed in with the bearer the app's
- * `qitsBearerInterceptor` (`@qits/angular`) adds — the same arrangement as the project list. The project **id** goes in the path: ids are what the
- * service resolves, slugs are what URLs say.
+ * Where a project's repositories are asked for: under this path, on **qits-githost's own origin**
+ * (`QitsAppLinks.apiOrigin('githost')`), signed in with the bearer the app's
+ * `qitsBearerInterceptor` (`@qits/angular`) adds — the same arrangement as the project list. The
+ * project **id** goes in the path: ids are what the service resolves, slugs are what URLs say.
+ * qits-githost owns the repositories; qits-projects no longer serves this listing (qits-3398).
  */
-export const QITS_REPOSITORIES_URL = '/projects/api/projects';
+export const QITS_REPOSITORIES_URL = '/githost/api/projects';
 
 /**
  * `provideQitsRepositories({ url })`'s `url`, for {@link QitsProjectRepositoryLookup} to ask under
- * the same base the scoped source does. Internal: unset, both ask qits-projects' origin.
+ * the same base the scoped source does. Internal: unset, both ask qits-githost's origin.
  */
 const QITS_REPOSITORIES_BASE = new InjectionToken<string>('QITS_REPOSITORIES_BASE');
 
@@ -99,7 +100,7 @@ function repositoriesUrl(root: string, projectId: string): string {
   return `${root}/${encodeURIComponent(projectId)}/repositories`;
 }
 
-/** qits-projects' answer, as the repositories the chrome knows how to draw; unusable rows dropped. */
+/** qits-githost's answer, as the repositories the chrome knows how to draw; unusable rows dropped. */
 function toRepositories(body: QitsRepositoryEntries | null): QitsRepository[] {
   return (body?.entries ?? [])
     .map((entry) => toRepository(entry?.repository ?? {}))
@@ -145,12 +146,12 @@ class HttpRepositoriesSource implements QitsRepositoriesSource {
 
   /**
    * `base` given is used exactly as given; left unsaid, each read goes under
-   * {@link QITS_REPOSITORIES_URL} on qits-projects' origin.
+   * {@link QITS_REPOSITORIES_URL} on qits-githost's origin.
    */
   constructor(base: string | undefined) {
     const http = inject(HttpClient);
     const scope = inject(QITS_SCOPE, { optional: true });
-    const root = base ?? inject(QitsAppLinks).apiUrl('projects', QITS_REPOSITORIES_URL);
+    const root = base ?? inject(QitsAppLinks).apiUrl('githost', QITS_REPOSITORIES_URL);
 
     effect(() => {
       const projectId = scope?.projectId();
@@ -209,7 +210,7 @@ export interface QitsProjectRepositories {
  * the project in scope — or with no project in scope at all, like qits-ci's `/runs/<id>`.
  *
  * <p>The same door and the same mapping as `QITS_REPOSITORIES`' own read: `GET
- * {@link QITS_REPOSITORIES_URL}/{projectId}/repositories` on qits-projects' origin, with the bearer. One request per project for the life of the
+ * {@link QITS_REPOSITORIES_URL}/{projectId}/repositories` on qits-githost's origin, with the bearer. One request per project for the life of the
  * application; a failed read is not kept, so the next ask tries again. Each read is a pending task,
  * so `whenStable()` waits for it.
  *
@@ -247,7 +248,7 @@ export class QitsProjectRepositoryLookup {
             done();
           },
         });
-      ask(this.base ?? this.links.apiUrl('projects', QITS_REPOSITORIES_URL));
+      ask(this.base ?? this.links.apiUrl('githost', QITS_REPOSITORIES_URL));
     });
     return state.asReadonly();
   }
