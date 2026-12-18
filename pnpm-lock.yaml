@@ -63,8 +63,8 @@ importers:
         specifier: 2026.1217.92235
         version: 2026.1217.92235
       '@qits/projects-goservice-golden-masters':
-        specifier: 2026.1217.124034
-        version: 2026.1217.124034
+        specifier: 2026.1218.131615
+        version: 2026.1218.131615
       '@storybook/addon-a11y':
         specifier: ^10.5.5
         version: 10.5.5(storybook@10.5.5(@types/react@19.2.18)(prettier@3.9.6)(react@19.2.8))
@@ -2110,8 +2110,8 @@ packages:
   '@qits/githost-golden-masters@2026.1217.92235':
     resolution: {integrity: sha512-Yisd4ieC7wtc3FbHbw9E2qgIjKGnSqRdy5cgYDmA6YwHxMwrx3GiRamYi+0QhhscmqrZFw6F0RV8rw9zCj8sWQ==}
 
-  '@qits/projects-goservice-golden-masters@2026.1217.124034':
-    resolution: {integrity: sha512-Mhe7bEC2Ktp2e/+hKxrK+u7tMIJbFkN3XEhLkYqRSYEV4pasWUecqnmapwj2JnKMdFR0Fg+5TeRl01GEW+rZ5g==}
+  '@qits/projects-goservice-golden-masters@2026.1218.131615':
+    resolution: {integrity: sha512-Lae0UExq0XN5YRonRMc924FUm6TEai2RWETqe52iosQ5sAJvNs6qkMTjVPh2hD17GtV6z1H0J8ZVXVy5xFE/4w==}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     resolution: {integrity: sha512-vRq9f4NzvbdZavhQbjkJBx7rRebDKYR9zHfO/Wg486+I7bSecdUapzCm5cyXoK+LHokTxgSq7A5baAXUZkIz0w==}
@@ -7621,7 +7621,7 @@ snapshots:
 
   '@qits/githost-golden-masters@2026.1217.92235': {}
 
-  '@qits/projects-goservice-golden-masters@2026.1217.124034': {}
+  '@qits/projects-goservice-golden-masters@2026.1218.131615': {}
 
   '@rolldown/binding-android-arm64@1.0.0-rc.4':
     optional: true
